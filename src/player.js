@@ -6,6 +6,8 @@ import './styles/player.css';
 import { $, esc } from './lib/dom.js';
 import { startSnow, confetti } from './fx.js';
 import { NAME_MAX } from './config.js';
+import { remainingMs, paintTimer, timerHTML } from './lib/timer.js';
+import { moveHTML, moveCaption, flip } from './lib/leader.js';
 
 const ME_KEY = 'sbn-me';
 const ANS_KEY = 'sbn-answers';
@@ -18,6 +20,8 @@ let live = null; // latest /api/live
 let liveText = '';
 let myAns = {}; // question key -> my choice (on this device)
 let answerMsg = ''; // feedback on the current question (e.g. "that's your own photo")
+let deadline = null; // local time the current timed question closes
+let clockSkew = 0; // server clock minus this device's clock
 let editing = false, busy = false, msg = '', file = null, preview = null, copied = false;
 
 const load = (k, d) => { try { return JSON.parse(localStorage.getItem(k) || 'null') ?? d; } catch (e) { return d; } };
@@ -81,9 +85,11 @@ function waitingHTML() {
   </div>`;
 }
 
+const timeUp = (q) => q.phase === 'open' && deadline != null && remainingMs(deadline) === 0;
+
 function questionHTML(q) {
   const mine = myAns[q.key];
-  const open = q.phase === 'open';
+  const open = q.phase === 'open' && !timeUp(q);
   const correct = q.correct || [];
   const many = q.options.length > 4; // names: show as a grid, no letters
   const opts = q.options.map((o, i) => {
@@ -95,26 +101,45 @@ function questionHTML(q) {
     return `<button class="${cls.join(' ')}" data-a="ans" data-c="${esc(o.id)}"${open ? '' : ' disabled'}>${many ? '' : `<span class="ol">${L[i]}</span>`}<span class="lbl">${esc(o.label)}</span>${tally}</button>`;
   }).join('');
 
+  /* Baby photos: one dropdown with every name (minus your own) instead of buttons. */
+  let optsBlock = '';
+  if (q.kind === 'baby') {
+    const names = q.options.filter((o) => o.id !== me.id);
+    const right = !open && correct.length ? correct[0] : null;
+    const cls = right == null ? '' : mine === right ? ' right' : mine != null ? ' wrong' : '';
+    const picked = names.find((o) => o.id === mine);
+    // Once closed, a phone keeps no use for the list: show the pick as plain text.
+    optsBlock = open
+      ? `<label class="fl small" for="bsel">Pick a name</label><select id="bsel" class="bsel${mine != null ? ' sel' : ''}" data-a="ans-sel">` +
+        `<option value=""${mine == null ? ' selected' : ''} disabled>Choose a name…</option>` +
+        names.map((o) => `<option value="${esc(o.id)}"${mine === o.id ? ' selected' : ''}>${esc(o.label)}</option>`).join('') + '</select>'
+      : `<div class="bpick${cls}">${picked ? 'Your guess: <strong>' + esc(picked.label) + '</strong>' : 'No guess'}</div>`;
+  }
+
   let prompt;
   if (q.kind === 'emoji') prompt = `<div class="bigemoji">${esc(q.prompt)}</div>`;
   else if (q.kind === 'baby') prompt = `<div class="polaroid small"><img src="/api/live-photo?k=${encodeURIComponent(q.key)}" alt="The baby photo on screen"></div><div class="q center">${esc(q.prompt)}</div>`;
   else prompt = `<div class="q">${esc(q.prompt)}</div>`;
 
   let status;
-  if (open) {
+  if (timeUp(q)) {
+    status = `<p class="pstatus">⏱ Time's up! ${mine != null ? 'Your answer is locked in.' : "You didn't get an answer in."} Waiting for the reveal…</p>`;
+  } else if (open) {
     status = answerMsg ? `<p class="pstatus warn">${esc(answerMsg)}</p>`
-      : mine != null ? '<p class="pstatus">Answer saved. You can change it until the host reveals.</p>'
+      : mine != null ? (q.limit ? '<p class="pstatus">Answer saved. You can still change it, but the clock counts your last pick.</p>' : '<p class="pstatus">Answer saved. You can change it until the host reveals.</p>')
+      : q.limit ? '<p class="pstatus">Pick your answer. The faster, the more points!</p>'
       : `<p class="pstatus">${q.kind === 'vote' ? 'Pick your favourite (not yourself!).' : 'Pick your answer.'}</p>`;
   } else {
     const win = mine != null && correct.includes(mine);
     if (q.kind === 'vote') status = `<p class="pstatus">${correct.length ? 'Cutest baby: ' + esc(q.options.filter((o) => correct.includes(o.id)).map((o) => o.label).join(' and ')) + ' (+3)' : 'No votes came in.'}</p>`;
-    else status = `<p class="pstatus ${win ? 'good' : 'bad'}">${win ? '✓ Correct! +1' : mine != null ? '✗ Not this time.' : "You didn't answer this one."}${q.note ? ' ' + esc(q.note) : ''}</p>`;
+    else status = `<p class="pstatus ${win ? 'good' : 'bad'}">${win ? `✓ Correct! +${q.points?.[me.id] ?? 1}` : mine != null ? '✗ Not this time.' : "You didn't answer this one."}${q.note ? ' ' + esc(q.note) : ''}</p>`;
   }
 
   return `<div class="sheet psheet">
     <div class="lab mono"><span>${esc(q.round)} · ${esc(q.label)}</span>${q.chip ? `<span class="chip">${esc(q.chip)}</span>` : ''}</div>
+    ${q.phase === 'open' && deadline != null ? timerHTML(q.key, Math.ceil(remainingMs(deadline) / 1000)) : ''}
     ${prompt}
-    <div class="popts${many ? ' names' : ''}">${opts}</div>
+    ${q.kind === 'baby' ? optsBlock : `<div class="popts${many ? ' names' : ''}">${opts}</div>`}
     ${status}
   </div>`;
 }
@@ -138,12 +163,92 @@ function infoHTML(i) {
     <h2>${esc(i.title || 'Hang tight')}</h2><p>${esc(i.text || 'Watch the shared screen.')}</p></div>`;
 }
 
+/* Party Bingo runs all game. Everyone shares one card: tap a square when it happens on
+   the call, tap again to confirm, and the first claim gets +1 (+2 more for a full line). */
+let bArmed = null; // square waiting for the confirming tap
+let bArmTimer = null;
+let bMsg = null; // { pos, text, good }
+let bPending = {}; // squares this device claimed, until the host screen scores them
+
+function bingoHTML(b) {
+  if (!b || !b.cells) return '';
+  const cells = b.cells.map((c, pos) => {
+    if (c.t === null) return `<div class="cell free${c.ln ? ' ln' : ''}"><span>FREE</span></div>`;
+    if (c.by != null) return `<div class="cell hit${c.ln ? ' ln' : ''}"><span>${esc(c.t)}</span><em>${esc(c.by)}</em></div>`;
+    const armed = bArmed === pos, mine = bPending[b.cid + pos];
+    return `<button class="cell claim${armed ? ' armed' : ''}${mine ? ' pending' : ''}" data-a="bclaim" data-i="${pos}"${mine ? ' disabled' : ''}>` +
+      `<span>${esc(c.t)}</span>${armed ? '<em>Tap again to claim</em>' : mine ? '<em>Claimed! Scoring…</em>' : ''}</button>`;
+  }).join('');
+  const msg = bMsg ? `<p class="bmsg${bMsg.good ? ' good' : ''}" role="status">${esc(bMsg.text)}</p>` : '';
+  return `<div class="pbingo"><div class="hd"><h3>Party Bingo</h3><span class="mono hint">${b.spotted}/${b.total}</span></div>` +
+    '<p class="hint" style="margin:0 0 8px">Playing all game. See one happen on the call? Tap it, then tap again to claim. First claim gets +1, and a full line +2.</p>' +
+    `<div class="bgrid">${cells}</div>${msg}</div>`;
+}
+
+const flash = (text, good) => {
+  bMsg = { text, good };
+  render();
+  setTimeout(() => { if (bMsg && bMsg.text === text) { bMsg = null; render(); } }, 4000);
+};
+
+async function claimSquare(pos) {
+  const b = live?.bingo;
+  if (!b) return;
+  if (bArmed !== pos) { // first tap: arm it, so a stray tap doesn't cost anyone a point
+    bArmed = pos;
+    clearTimeout(bArmTimer);
+    bArmTimer = setTimeout(() => { bArmed = null; render(); }, 4000);
+    render();
+    return;
+  }
+  bArmed = null; clearTimeout(bArmTimer);
+  bPending[b.cid + pos] = true; render();
+  try {
+    const r = await fetch('/api/bingo-claim', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ id: me.id, edit: me.edit, card: b.cid, pos }) });
+    if (!r.ok) {
+      const d = await r.json().catch(() => ({}));
+      throw new Error(d.error || 'Could not claim that square, try again.');
+    }
+    flash('Claimed! Your point lands on the leaderboard in a moment.', true);
+  } catch (e) {
+    delete bPending[b.cid + pos];
+    flash(e.message, false);
+  }
+}
+
+const lrows = (list) => list.map((p) =>
+  `<div class="lrow${p.id === me.id ? ' me' : ''}${p.rank === 1 && p.score > 0 ? ' top1' : ''}" data-pid="${esc(p.id)}"><span class="rk">${p.rank}</span><span class="nm">${esc(p.name)}${p.id === me.id ? ' (you)' : ''}</span>${moveHTML(p.mv)}<span class="sc">${p.score}</span></div>`
+).join('');
+
+/* Bingo first, so it's in view without scrolling; the leaderboard below it.
+   On the standings screen the leaderboard is the main event, so it isn't repeated here. */
 function boardHTML() {
   const lb = live?.leaderboard || [];
   if (!lb.length) return '';
-  return '<div class="hd"><h3>Leaderboard</h3></div>' + lb.map((p) =>
-    `<div class="lrow${p.id === me.id ? ' me' : ''}${p.rank === 1 && p.score > 0 ? ' top1' : ''}"><span class="rk">${p.rank}</span><span class="nm">${esc(p.name)}${p.id === me.id ? ' (you)' : ''}</span><span class="sc">${p.score}</span></div>`
-  ).join('');
+  const bingo = live.v === 'finale' ? '' : bingoHTML(live.bingo);
+  const leader = live.v === 'standings' ? '' : `<div class="plead"><div class="hd"><h3>Leaderboard</h3></div>${moveCaption(live.moveLabel)}${lrows(lb)}</div>`;
+  return bingo + leader;
+}
+
+/* Between rounds: everyone's standings, opening in the old order and sliding into the new one. */
+let stSeen = null, stAnim = false;
+function standingsHTML(s) {
+  if (s.key !== stSeen) {
+    stSeen = s.key; stAnim = true;
+    setTimeout(() => { stAnim = false; flip(stage, render); }, 1200);
+  }
+  const byId = new Map(s.rows.map((r) => [r.id, r]));
+  const list = stAnim ? s.before.map((id) => byId.get(id)).filter(Boolean) : s.rows;
+  const mine = byId.get(me.id);
+  const withMv = s.rows.filter((r) => r.mv);
+  const climb = withMv.filter((r) => r.mv.move > 0).sort((a, b) => b.mv.move - a.mv.move || b.mv.gain - a.mv.gain)[0];
+  const best = withMv.filter((r) => r.mv.gain > 0).sort((a, b) => b.mv.gain - a.mv.gain)[0];
+  const hl = [climb && `Biggest climb: <strong>${esc(climb.name)}</strong> ▲${climb.mv.move}`, best && `Most points: <strong>${esc(best.name)}</strong> +${best.mv.gain}`].filter(Boolean).join(' · ');
+  const you = mine && mine.mv
+    ? `You're <strong>#${mine.rank}</strong> with ${mine.score} points${mine.mv.move > 0 ? `, up ${mine.mv.move} 🎉` : mine.mv.move < 0 ? `, down ${-mine.mv.move}` : ''}${mine.mv.gain ? ` (+${mine.mv.gain} this round)` : ''}.`
+    : mine ? `You're <strong>#${mine.rank}</strong> with ${mine.score} points.` : '';
+  return `<div class="panel standings"><div class="mono" style="color:var(--gold)">Round results</div><h2 style="margin:4px 0 8px">${esc(s.title)}</h2>` +
+    (you ? `<p class="you">${you}</p>` : '') + (hl ? `<p class="shl">${hl}</p>` : '') + `<div class="slist">${lrows(list)}</div></div>`;
 }
 
 /* ---------- render ---------- */
@@ -152,7 +257,10 @@ function render() {
   const showBoard = !signUp && live && live.v !== 'lobby' && (live.leaderboard || []).length;
   layout.classList.toggle('solo', !showBoard);
   board.hidden = !showBoard;
-  if (showBoard) board.innerHTML = boardHTML();
+  if (showBoard) {
+    const html = boardHTML();
+    if (board.dataset.html !== html) { board.dataset.html = html; flip(board, () => { board.innerHTML = html; }); }
+  } else board.dataset.html = '';
   if (signUp) {
     // Never rebuild the form while someone is typing in it.
     if (!stage.querySelector('#jf') || busy || msg || preview !== stage.dataset.preview) {
@@ -165,7 +273,26 @@ function render() {
   }
   stage.dataset.preview = '';
   const v = live?.v || 'lobby';
-  stage.innerHTML = v === 'question' ? questionHTML(live) : v === 'finale' ? finaleHTML(live) : v === 'info' ? infoHTML(live) : waitingHTML();
+  // A poll that only changed the leaderboard mustn't close a dropdown someone has open.
+  const qk = v === 'question' ? `${live.key}|${live.phase}|${answerMsg}|${myAns[live.key] ?? ''}` : '';
+  if (qk && document.activeElement?.id === 'bsel' && stage.dataset.qk === qk) return;
+  stage.dataset.qk = qk;
+  stage.innerHTML = v === 'question' ? questionHTML(live) : v === 'standings' ? standingsHTML(live) : v === 'finale' ? finaleHTML(live) : v === 'info' ? infoHTML(live) : waitingHTML();
+  if (v === 'question' && deadline != null) paintTimer(deadline, live.limit * 1000);
+}
+
+/* Tick the countdown; when it hits zero, lock the buttons. */
+let wasUp = false;
+setInterval(() => {
+  if (!live || live.v !== 'question' || deadline == null || live.phase !== 'open') return;
+  paintTimer(deadline, live.limit * 1000);
+  const up = remainingMs(deadline) === 0;
+  if (up !== wasUp) { wasUp = up; render(); }
+}, 250);
+
+function syncDeadline() {
+  deadline = live && live.v === 'question' && live.endsAt ? live.endsAt - clockSkew : null;
+  wasUp = deadline != null && remainingMs(deadline) === 0;
 }
 
 /* ---------- polling ---------- */
@@ -175,18 +302,22 @@ async function poll() {
     try {
       const r = await fetch('/api/live', { cache: 'no-store' });
       const text = await r.text();
+      const sn = Number(r.headers.get('x-now'));
+      if (sn) clockSkew = sn - Date.now();
       if (text !== liveText) {
         const prevKey = live?.key;
         liveText = text;
         live = JSON.parse(text);
         if (live.key !== prevKey) answerMsg = '';
+        syncDeadline();
         if (live.v === 'finale' && lastV !== 'finale') confetti();
         lastV = live.v;
         render();
       }
     } catch (e) { /* offline for a moment: keep the last screen */ }
   }
-  setTimeout(poll, document.hidden ? 5000 : 1500);
+  // Poll a little faster while a timed question is running, so nobody starts late.
+  setTimeout(poll, document.hidden ? 5000 : live?.limit && live.phase === 'open' ? 1000 : 1500);
 }
 
 /* ---------- events ---------- */
@@ -208,8 +339,22 @@ stage.addEventListener('click', async (ev) => {
   if (a === 'copy') {
     navigator.clipboard?.writeText(personalLink()).then(() => { copied = true; render(); setTimeout(() => { copied = false; render(); }, 1500); });
   }
-  if (a === 'ans' && live?.v === 'question' && live.phase === 'open') {
-    const key = live.key, choice = b.dataset.c, before = myAns[key];
+  if (a === 'ans') sendAnswer(b.dataset.c);
+});
+
+board.addEventListener('click', (ev) => {
+  const b = ev.target.closest('[data-a="bclaim"]');
+  if (b && !b.disabled) claimSquare(+b.dataset.i);
+});
+
+/* The baby-photo dropdown answers as soon as a name is picked. */
+stage.addEventListener('change', (ev) => {
+  if (ev.target.id === 'bsel' && ev.target.value) sendAnswer(ev.target.value);
+});
+
+async function sendAnswer(choice) {
+  if (live?.v === 'question' && live.phase === 'open' && !timeUp(live)) {
+    const key = live.key, before = myAns[key];
     myAns[key] = choice; answerMsg = ''; render();
     try {
       const r = await fetch('/api/answer', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ id: me.id, edit: me.edit, key, choice }) });
@@ -224,7 +369,7 @@ stage.addEventListener('click', async (ev) => {
       render();
     }
   }
-});
+}
 
 stage.addEventListener('submit', async (ev) => {
   ev.preventDefault();

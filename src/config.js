@@ -8,5 +8,12 @@ export const MAX_PLAYERS = game.maxPlayers ?? 24;
 export const NAME_MAX = 28;
 
 export const EMOJI_N = game.emojiClues ?? 8;
+/* Emoji Decode: each clue runs on a timer, and a right answer is worth more the faster it comes in. */
+export const EMOJI_SECONDS = game.emojiSeconds ?? 30;
+export const EMOJI_MAX = game.emojiPoints?.max ?? 10;
+export const EMOJI_MIN = game.emojiPoints?.min ?? 5;
 export const TRIVIA_N = game.triviaQuestions ?? 10;
+export const TRIVIA_SECONDS = game.triviaSeconds ?? 30;
+export const TRIVIA_MAX = game.triviaPoints?.max ?? 10;
+export const TRIVIA_MIN = game.triviaPoints?.min ?? 5;
 export const BINGO_N = 8; /* 3x3 card: 8 squares + FREE centre */

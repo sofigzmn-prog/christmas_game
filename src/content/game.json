@@ -1,5 +1,15 @@
 {
   "emojiClues": 8,
+  "emojiSeconds": 30,
+  "emojiPoints": {
+    "max": 10,
+    "min": 5
+  },
   "triviaQuestions": 10,
+  "triviaSeconds": 30,
+  "triviaPoints": {
+    "max": 10,
+    "min": 5
+  },
   "maxPlayers": 24
 }

@@ -27,3 +27,16 @@
 .pbtn.on::after{content:"+1";font:500 .75rem var(--f-mono)}
 .pbtn.on.b3::after{content:"+3"}
 .pbtn:disabled{opacity:.35;cursor:default}
+.pbtn.on[data-pts]::after{content:"+" attr(data-pts)}
+
+/* countdown for timed questions */
+.qtimer{display:flex;align-items:center;gap:12px;margin:4px 0 14px}
+.qbar{flex:1;height:10px;border-radius:999px;background:rgba(0,0,0,.12);overflow:hidden}
+.qbar i{display:block;height:100%;background:var(--gold);border-radius:inherit;transition:width .25s linear}
+.qsecs{min-width:2.4ch;text-align:right;font:600 1.6rem var(--f-mono);font-variant-numeric:tabular-nums}
+.qtimer.low .qbar i{background:#e98b2a}
+.qtimer.crit .qbar i{background:var(--berry)}
+.qtimer.crit .qsecs{color:var(--berry)}
+.qtimer.done .qsecs::after{content:" Time's up";font-size:.8rem;letter-spacing:.04em;text-transform:uppercase;margin-left:6px}
+.ready{text-align:center;padding:28px 0}
+.ready .bigemoji{opacity:.25}

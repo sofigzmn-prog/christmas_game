@@ -1,6 +1,6 @@
 import { S, ui } from '../state.js';
 import { esc } from '../lib/dom.js';
-import { byName, setAwards } from '../scoring.js';
+import { byName, setAwards, awardPoints, markRoundStart } from '../scoring.js';
 import { api } from '../api.js';
 import { bus } from '../bus.js';
 
@@ -17,7 +17,8 @@ export function pgrid(kind, key, disabledId, extraClass = '') {
   const aw = S.aw[kind][key] || [];
   return '<div class="pgrid">' + S.players.slice().sort(byName).map((p) => {
     const on = aw.includes(p.id);
-    return `<button class="pbtn${extraClass}${on ? ' on' : ''}" data-a="award" data-k="${kind}" data-key="${esc(key)}" data-id="${esc(p.id)}"${p.id === disabledId ? ' disabled' : ''} aria-pressed="${on}"><span>${esc(p.name)}</span></button>`;
+    const pts = on ? ` data-pts="${awardPoints(kind, key, p.id)}"` : '';
+    return `<button class="pbtn${extraClass}${on ? ' on' : ''}"${pts} data-a="award" data-k="${kind}" data-key="${esc(key)}" data-id="${esc(p.id)}"${p.id === disabledId ? ' disabled' : ''} aria-pressed="${on}"><span>${esc(p.name)}</span></button>`;
   }).join('') + '</div>';
 }
 
@@ -40,15 +41,19 @@ export const isRevealing = () => revealing;
 export function runReveal(fn) {
   if (revealing) return;
   revealing = true;
+  markRoundStart();
   ui.err = '';
   bus.render();
   Promise.resolve().then(fn)
     .catch((e) => { ui.err = "Couldn't reveal: " + e.message + (e.status === 401 ? ' (check the host key in the Lobby)' : ''); })
     .finally(() => { revealing = false; bus.render(); });
 }
-export async function scoreFromAnswers(qk, kind, awardKey, isRight) {
+/* ptsOf(answer), optional: points for one right answer (e.g. by speed). */
+export async function scoreFromAnswers(qk, kind, awardKey, isRight, ptsOf) {
   const ans = await api.answers(qk);
-  setAwards(kind, awardKey, ans.filter(isRight).map((a) => a.id));
+  const right = ans.filter(isRight);
+  const byId = new Map(right.map((a) => [a.id, a]));
+  setAwards(kind, awardKey, right.map((a) => a.id), ptsOf ? (id) => ptsOf(byId.get(id)) : undefined);
   S.rev[qk] = true;
   return ans;
 }
@@ -74,7 +79,7 @@ export function stepper(prefix, idx, len) {
         `<button class="btn" data-a="${prefix}-prev"${i === 0 ? ' disabled' : ''}>Back</button>` +
         `<button class="btn primary" data-a="${prefix}-reveal"${revealed || revealing ? ' disabled' : ''}>${rv}</button>` +
         `<button class="btn" data-a="${prefix}-next"${last ? ' disabled' : ''}>${nextLabel}</button>` +
-        (last ? `<button class="btn gold" data-a="go" data-v="${onward}">${onwardLabel}</button>` : '') +
+        (last ? `<button class="btn gold" data-a="round-end" data-r="${S.view}" data-v="${onward}">${onwardLabel}</button>` : '') +
         '</div>';
     },
   };
