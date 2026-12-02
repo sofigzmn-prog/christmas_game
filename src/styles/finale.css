@@ -1,0 +1,15 @@
+.wintitle{font-family:var(--f-display);font-weight:800;font-size:clamp(1.6rem,4vw,2.6rem);line-height:1.1;margin-bottom:18px}
+.podium{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;align-items:end;margin:6px 0 20px}
+@media (max-width:560px){.podium{grid-template-columns:minmax(0,1fr)}}
+.pod{background:#dfe9e3;border-radius:6px 6px 0 0;padding:14px 12px;text-align:center}
+.pod.p1{background:var(--gold);padding-top:34px;padding-bottom:26px;order:2}
+.pod.p2{order:1}.pod.p3{order:3}
+@media (max-width:560px){.pod.p1,.pod.p2,.pod.p3{order:initial}}
+.pod .pn{font-family:var(--f-display);font-weight:800;font-size:1.5rem;overflow-wrap:anywhere;line-height:1.1}
+.pod .ps{font:500 .9rem var(--f-mono);margin-top:6px}
+.pod .medal{font-size:1.8rem}
+.rank{display:grid;grid-template-columns:40px minmax(0,1fr) auto;gap:10px;align-items:center;padding:8px 0;border-top:1px dashed #b9cbc1}
+.rank .pos{font-family:var(--f-display);font-weight:800;color:#4b6a5c}
+.rank .nm{font-weight:600;overflow-wrap:anywhere}
+.rank .pts{font-family:var(--f-display);font-weight:800;font-variant-numeric:tabular-nums}
+.awards{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}

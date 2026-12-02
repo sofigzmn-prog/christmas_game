@@ -1,0 +1,22 @@
+{
+  "name": "santas-brief-night",
+  "private": true,
+  "version": "1.0.0",
+  "type": "module",
+  "description": "Host-run Christmas party game for the Marketing team",
+  "scripts": {
+    "dev": "netlify dev",
+    "check": "node scripts/validate-content.mjs",
+    "build": "npm run check && vite build",
+    "preview": "vite preview"
+  },
+  "engines": {
+    "node": ">=20.19"
+  },
+  "devDependencies": {
+    "vite": "^8.4.1"
+  },
+  "dependencies": {
+    "@netlify/blobs": "^11.1.12"
+  }
+}
