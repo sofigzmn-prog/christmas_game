@@ -9,21 +9,25 @@ export function give(pid, d) {
   if (p) p.score += d;
 }
 
-/* +1 per correct answer; tapping again undoes it. kind: 'e' | 'b' | 't' */
+/* Points per award. e: emoji, b: baby photo guess, t: trivia, c: cutest baby */
+export const POINTS = { e: 1, b: 1, t: 1, c: 3 };
+
+/* Host override: tap a name to add or remove an award; tapping again undoes it. */
 export function toggleAward(kind, key, pid) {
   const m = S.aw[kind];
   const l = m[key] || (m[key] = []);
   const i = l.indexOf(pid);
-  if (i >= 0) { l.splice(i, 1); give(pid, -1); }
-  else { l.push(pid); give(pid, 1); }
+  if (i >= 0) { l.splice(i, 1); give(pid, -POINTS[kind]); }
+  else { l.push(pid); give(pid, POINTS[kind]); }
 }
 
-/* Cutest baby: +3, only one winner, tap again to clear. */
-export function setCutest(pid) {
-  if (S.cutest === pid) { give(pid, -3); S.cutest = null; return; }
-  if (S.cutest != null) give(S.cutest, -3);
-  S.cutest = pid;
-  give(pid, 3);
+/* Auto-scoring: replace the award list for a question, adjusting scores by the difference. */
+export function setAwards(kind, key, ids) {
+  const pts = POINTS[kind];
+  (S.aw[kind][key] || []).forEach((id) => give(id, -pts));
+  const list = [...new Set(ids)].filter((id) => P_(id));
+  list.forEach((id) => give(id, pts));
+  S.aw[kind][key] = list;
 }
 
 /* Sorted by score, ties share a rank (1, 2, 2, 4). */

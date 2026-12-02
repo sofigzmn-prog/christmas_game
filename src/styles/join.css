@@ -1,4 +1,4 @@
-.wrap.join{max-width:560px}
+
 .jform,.jdone{display:flex;flex-direction:column;gap:6px}
 .jform .lab,.jdone .lab{margin-bottom:10px}
 .fl{font-family:var(--f-display);font-weight:700;font-size:1.15rem;margin-top:10px}

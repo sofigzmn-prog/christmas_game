@@ -1,40 +1,78 @@
-import { S } from '../state.js';
+import { S, ui } from '../state.js';
 import { esc } from '../lib/dom.js';
-import { byName } from '../scoring.js';
+import { byName, setAwards } from '../scoring.js';
+import { api } from '../api.js';
+import { bus } from '../bus.js';
 
 export const vhead = (eyebrow, title, rule) =>
   `<div class="vhead"><div class="mono">${eyebrow}</div><h2>${title}</h2><p>${rule}</p></div>`;
 
-/* One tap-to-award button per player. kind: 'e' | 'b' | 't'. */
-export function pgrid(kind, key, disabledId) {
+export const notice = (msg) => (msg ? `<p class="notice">${esc(msg)}</p>` : '');
+
+export const needContent = (head) => head +
+  '<div class="panel"><p class="empty">Set the host key in the Lobby to load the questions. They are kept on the server so players can\'t peek at the answers.</p><button class="btn primary" data-a="go" data-v="lobby">Go to lobby</button></div>';
+
+/* One tap-to-award button per player (host override). kind: 'e' | 'b' | 't' | 'c'. */
+export function pgrid(kind, key, disabledId, extraClass = '') {
   const aw = S.aw[kind][key] || [];
   return '<div class="pgrid">' + S.players.slice().sort(byName).map((p) => {
     const on = aw.includes(p.id);
-    return `<button class="pbtn${on ? ' on' : ''}" data-a="award" data-k="${kind}" data-key="${key}" data-id="${p.id}"${p.id === disabledId ? ' disabled' : ''} aria-pressed="${on}"><span>${esc(p.name)}</span></button>`;
+    return `<button class="pbtn${extraClass}${on ? ' on' : ''}" data-a="award" data-k="${kind}" data-key="${esc(key)}" data-id="${esc(p.id)}"${p.id === disabledId ? ' disabled' : ''} aria-pressed="${on}"><span>${esc(p.name)}</span></button>`;
   }).join('') + '</div>';
 }
 
-/* Back / Reveal / Next navigation shared by the three rounds.
-   prefix: action prefix ('e'), idx/shown: keys on S, len: () => number of items. */
-export function stepper(prefix, idx, shown, len) {
-  const next = () => { if (S[idx] < len() - 1) { S[idx]++; S[shown] = false; } };
-  const prev = () => { if (S[idx] > 0) { S[idx]--; S[shown] = false; } };
-  const reveal = () => { S[shown] = !S[shown]; };
+/* "7 of 16 answered", kept up to date by host.js while the question is open. */
+export function answeredHTML(key) {
+  const n = ui.answered.key === key ? ui.answered.n : 0;
+  return `<span class="hint" id="answered" data-key="${esc(key)}">${n} of ${S.players.length} answered</span>`;
+}
+
+const L = ['A', 'B', 'C', 'D'];
+export function optsHTML(labels, correctIdx, revealed) {
+  return '<div class="opts">' + labels.map((t, i) =>
+    `<div class="opt${revealed ? (i === correctIdx ? ' right' : ' dim') : ''}"><span class="ol">${L[i]}</span><span>${esc(t)}</span></div>`
+  ).join('') + '</div>';
+}
+
+/* Reveal = lock the question, fetch everyone's answers, award points. One at a time. */
+let revealing = false;
+export const isRevealing = () => revealing;
+export function runReveal(fn) {
+  if (revealing) return;
+  revealing = true;
+  ui.err = '';
+  bus.render();
+  Promise.resolve().then(fn)
+    .catch((e) => { ui.err = "Couldn't reveal: " + e.message + (e.status === 401 ? ' (check the host key in the Lobby)' : ''); })
+    .finally(() => { revealing = false; bus.render(); });
+}
+export async function scoreFromAnswers(qk, kind, awardKey, isRight) {
+  const ans = await api.answers(qk);
+  setAwards(kind, awardKey, ans.filter(isRight).map((a) => a.id));
+  S.rev[qk] = true;
+  return ans;
+}
+
+/* Back / Reveal / Next shared by the rounds. idx: key on S, len: () => number of items. */
+export function stepper(prefix, idx, len) {
+  const next = () => { if (S[idx] < len() - 1) S[idx]++; };
+  const prev = () => { if (S[idx] > 0) S[idx]--; };
   return {
-    actions: { [prefix + '-next']: next, [prefix + '-prev']: prev, [prefix + '-reveal']: reveal },
-    /* Arrow keys to move, R to reveal. Returns true if it handled the key. */
-    keys(k) {
+    actions: { [prefix + '-next']: next, [prefix + '-prev']: prev },
+    /* Arrow keys to move, R to reveal. Returns true if the screen should re-render. */
+    keys(k, reveal) {
       if (!len()) return false;
       if (k === 'ArrowRight' && S[idx] < len() - 1) { next(); return true; }
       if (k === 'ArrowLeft' && S[idx] > 0) { prev(); return true; }
-      if (k === 'r' || k === 'R') { reveal(); return true; }
+      if (k === 'r' || k === 'R') { reveal(); return false; }
       return false;
     },
-    controls({ show, hide, nextLabel, onward, onwardLabel }) {
+    controls({ revealed, nextLabel, onward, onwardLabel }) {
       const i = S[idx], last = i >= len() - 1;
+      const rv = revealed ? 'Revealed' : revealing ? 'Revealing…' : 'Reveal answer';
       return '<div class="row">' +
         `<button class="btn" data-a="${prefix}-prev"${i === 0 ? ' disabled' : ''}>Back</button>` +
-        `<button class="btn primary" data-a="${prefix}-reveal">${S[shown] ? hide : show}</button>` +
+        `<button class="btn primary" data-a="${prefix}-reveal"${revealed || revealing ? ' disabled' : ''}>${rv}</button>` +
         `<button class="btn" data-a="${prefix}-next"${last ? ' disabled' : ''}>${nextLabel}</button>` +
         (last ? `<button class="btn gold" data-a="go" data-v="${onward}">${onwardLabel}</button>` : '') +
         '</div>';

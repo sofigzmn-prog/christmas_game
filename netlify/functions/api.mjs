@@ -1,20 +1,29 @@
 // The whole backend: one function, routed by path, storing everything in Netlify Blobs.
 //
 // Public (players):
-//   POST   /api/register   form: name, photo, [id, edit]  -> { id, edit, name }
-//   GET    /api/players                                   -> [{ id, name, hasPhoto }]
+//   POST /api/register    form: name, photo, [id, edit]        -> { id, edit, name }
+//   GET  /api/players                                          -> [{ id, name, hasPhoto }]
+//   GET  /api/live                                             -> what the host is showing right now
+//   POST /api/answer      json: { id, edit, key, choice }      -> { ok }
+//   GET  /api/live-photo                                       -> the baby photo currently on screen
 // Host only (header x-host-key must equal the HOST_KEY env var):
-//   GET    /api/check                                     -> { ok }
-//   GET    /api/photos                                    -> { photos: [token] }   (no names!)
-//   GET    /api/photo?t=TOKEN                             -> image bytes
-//   GET    /api/reveal?t=TOKEN                            -> { id, name }
-//   DELETE /api/player?id=ID                              -> { ok }
-//   POST   /api/wipe                                      -> { ok, deleted }
+//   GET    /api/check                                          -> { ok }
+//   GET    /api/content                                        -> emoji, trivia, bingo (with answers)
+//   PUT    /api/live                                           -> publish the current screen
+//   GET    /api/answers?k=KEY                                  -> [{ id, choice }]
+//   GET    /api/photos                                         -> { photos: [token] }   (no names!)
+//   GET    /api/photo?t=TOKEN                                  -> image bytes
+//   GET    /api/reveal?t=TOKEN                                 -> { id, name }
+//   DELETE /api/player?id=ID                                   -> { ok }
+//   POST   /api/wipe                                           -> { ok, deleted }
 //
-// Photos are stored under a random token that has nothing to do with the player id,
-// so the host screen can show them without knowing whose they are until Reveal.
+// Photos are stored under a random token unrelated to the player id, and questions
+// reach players without their answers, so nothing is given away before Reveal.
 import { getStore } from '@netlify/blobs';
 import game from '../../src/content/game.json' with { type: 'json' };
+import emoji from '../../src/content/emoji.json' with { type: 'json' };
+import trivia from '../../src/content/trivia.json' with { type: 'json' };
+import bingo from '../../src/content/bingo.json' with { type: 'json' };
 
 const MAX_PLAYERS = game.maxPlayers ?? 24;
 const NAME_MAX = 28;
@@ -32,6 +41,14 @@ async function allPlayers(s) {
   const recs = await Promise.all(blobs.map((b) => s.get(b.key, { type: 'json' })));
   return recs.filter(Boolean);
 }
+
+async function authPlayer(s, id, edit) {
+  if (!id || !edit) return null;
+  const p = await s.get('players/' + id, { type: 'json' });
+  return p && p.edit === edit ? p : null;
+}
+
+const getLive = (s) => s.get('live/state', { type: 'json' });
 
 async function register(req, s) {
   let form;
@@ -71,6 +88,33 @@ async function register(req, s) {
   return json({ id: rec.id, edit: rec.edit, name: rec.name });
 }
 
+async function answer(req, s) {
+  let body;
+  try { body = await req.json(); } catch { return fail('Expected JSON'); }
+  const p = await authPlayer(s, body.id, body.edit);
+  if (!p) return fail('We could not find your registration. Sign up again from the join link.', 403);
+  const st = await getLive(s);
+  if (!st || st.v !== 'question' || st.key !== body.key) return fail('This question is no longer on screen', 409);
+  if (st.phase !== 'open') return fail('Answers are closed for this one', 409);
+  const choice = String(body.choice);
+  if (!(st.options || []).some((o) => o.id === choice)) return fail('Unknown answer');
+  if (st.kind === 'baby') {
+    const owner = (await allPlayers(s)).find((x) => x.photo && x.photo === st.photo);
+    if (owner && owner.id === p.id) return fail("That's your own baby photo! Sit this one out.", 409);
+  }
+  if (st.kind === 'vote' && choice === p.id) return fail('No voting for yourself!', 409);
+  await s.setJSON(`answers/${st.key}/${p.id}`, { choice, at: Date.now() });
+  return json({ ok: true });
+}
+
+async function sendPhoto(s, token, maxAge) {
+  const res = await s.getWithMetadata('photos/' + token, { type: 'arrayBuffer' });
+  if (!res) return fail('Photo not found', 404);
+  return new Response(res.data, {
+    headers: { 'content-type': res.metadata?.type || 'image/jpeg', 'cache-control': `private, max-age=${maxAge}` },
+  });
+}
+
 function shuffle(a) {
   for (let i = a.length - 1; i > 0; i--) {
     const j = Math.floor(Math.random() * (i + 1));
@@ -83,38 +127,57 @@ export default async (req) => {
   const url = new URL(req.url);
   const route = url.pathname.replace(/^\/api\/?/, '').replace(/\/$/, '');
   const s = store();
+  const GET = req.method === 'GET';
 
   try {
+    // ---------- public ----------
     if (route === 'register' && req.method === 'POST') return await register(req, s);
-    if (route === 'players' && req.method === 'GET') {
+    if (route === 'players' && GET) {
       const list = (await allPlayers(s))
         .map((p) => ({ id: p.id, name: p.name, hasPhoto: !!p.photo }))
         .sort((a, b) => a.name.localeCompare(b.name));
       return json(list);
     }
+    if (route === 'live' && GET) return json((await getLive(s)) || { v: 'lobby' });
+    if (route === 'answer' && req.method === 'POST') return await answer(req, s);
+    if (route === 'live-photo' && GET) {
+      const st = await getLive(s);
+      if (!st || st.kind !== 'baby' || !st.photo) return fail('No photo on screen', 404);
+      return await sendPhoto(s, st.photo, 600);
+    }
 
-    // Everything below is for the host screen only.
+    // ---------- host only ----------
     const key = process.env.HOST_KEY;
-    if (!key) return fail('HOST_KEY is not set on the server. Add it in Netlify > Site configuration > Environment variables.', 500);
+    if (!key) return fail('HOST_KEY is not set on the server. Add it in Netlify > Site configuration > Environment variables, then redeploy.', 500);
     if (req.headers.get('x-host-key') !== key) return fail('Wrong host key', 401);
 
     if (route === 'check') return json({ ok: true });
+    if (route === 'content' && GET) return json({ emoji, trivia, bingo });
 
-    if (route === 'photos' && req.method === 'GET') {
+    if (route === 'live' && req.method === 'PUT') {
+      const text = await req.text();
+      if (text.length > 100000) return fail('Too large');
+      await s.setJSON('live/state', { ...JSON.parse(text), at: Date.now() });
+      return json({ ok: true });
+    }
+
+    if (route === 'answers' && GET) {
+      const k = url.searchParams.get('k') || '';
+      const { blobs } = await s.list({ prefix: `answers/${k}/` });
+      const rows = await Promise.all(blobs.map(async (b) => {
+        const a = await s.get(b.key, { type: 'json' });
+        return a ? { id: b.key.split('/').pop(), choice: a.choice } : null;
+      }));
+      return json(rows.filter(Boolean));
+    }
+
+    if (route === 'photos' && GET) {
       const tokens = (await allPlayers(s)).map((p) => p.photo).filter(Boolean);
       return json({ photos: shuffle(tokens) });
     }
+    if (route === 'photo' && GET) return await sendPhoto(s, url.searchParams.get('t') || '', 3600);
 
-    if (route === 'photo' && req.method === 'GET') {
-      const t = url.searchParams.get('t') || '';
-      const res = await s.getWithMetadata('photos/' + t, { type: 'arrayBuffer' });
-      if (!res) return fail('Photo not found', 404);
-      return new Response(res.data, {
-        headers: { 'content-type': res.metadata?.type || 'image/jpeg', 'cache-control': 'private, max-age=3600' },
-      });
-    }
-
-    if (route === 'reveal' && req.method === 'GET') {
+    if (route === 'reveal' && GET) {
       const t = url.searchParams.get('t') || '';
       const p = (await allPlayers(s)).find((x) => x.photo && x.photo === t);
       if (!p) return fail('Photo not found', 404);

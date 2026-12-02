@@ -5,7 +5,7 @@ import { refreshPlayers, removePlayer } from '../players.js';
 import { api, hostKey } from '../api.js';
 import { bus } from '../bus.js';
 import { P_ } from '../scoring.js';
-import { EMOJI, TRIVIA } from '../content.js';
+import { loadContent } from '../content.js';
 import { EMOJI_N, TRIVIA_N } from '../config.js';
 import { vhead } from './shared.js';
 
@@ -35,11 +35,11 @@ function playersPanel() {
 }
 
 function render() {
-  const clues = Math.min(EMOJI_N, EMOJI.length);
-  const qs = Math.min(TRIVIA_N, TRIVIA.length);
+  const clues = EMOJI_N;
+  const qs = TRIVIA_N;
   const run = [
     ['Before', 'Everyone registers with a name and one baby photo', 'join link'],
-    ['0:00', 'Welcome and rules', '2 min'],
+    ['0:00', 'Welcome. Everyone opens the join link and keeps it open', '2 min'],
     ['0:02', `Round 1 · Emoji Decode · ${clues} clues`, '6 min'],
     ['0:08', 'Round 2 · Baby Photos · about 30 sec each', '8 min'],
     ['0:16', `Round 3 · Holiday Trivia · ${qs} questions`, '9 min'],
@@ -49,8 +49,8 @@ function render() {
   ].map((r) => `<li><span class="t">${r[0]}</span><span>${r[1]}</span><span class="d">${r[2]}</span></li>`).join('');
 
   return vhead('Lobby · host screen', 'Everyone against everyone',
-    'Everyone, you included, signs up on the join page with their name and one baby photo. Photos stay anonymous until each one is revealed, so the host can play too. On the day, players shout answers in the call and you tap their names. The leaderboard updates live.') +
-    '<div class="panel"><h3>Invite link</h3><p class="hint" style="margin:6px 0 10px">Post it in Slack before the party. People can open it again to change their name or photo.</p>' +
+    'Everyone, you included, signs up at the join link with their name and one baby photo, and keeps that page open during the game. Questions appear on their screen, they answer there, and Reveal scores everyone automatically. You share this screen in the call. To play yourself, open the join link in another tab or on your phone.') +
+    '<div class="panel"><h3>Invite link</h3><p class="hint" style="margin:6px 0 10px">Post it in Slack before the party. It is also where everyone plays on the day, on a laptop or a phone.</p>' +
     `<div class="prow keyrow"><input type="text" readonly value="${esc(joinUrl())}" aria-label="Join link"><button class="btn sm" data-a="copy-link">${ui.notice === 'copied' ? 'Copied' : 'Copy'}</button></div></div>` +
     playersPanel() +
     keyPanel() +
@@ -75,7 +75,10 @@ export default {
     },
     'save-key': () => {
       hostKey.set($('#hostkey').value.trim());
-      api.check().then(() => { ui.keyOk = true; }, () => { ui.keyOk = false; }).finally(() => bus.render());
+      api.check()
+        .then(() => { ui.keyOk = true; return loadContent(); }, () => { ui.keyOk = false; })
+        .catch(() => {})
+        .finally(() => bus.render());
       return false;
     },
     'del-player': (b, id) => {
@@ -88,6 +91,7 @@ export default {
       return false;
     },
   },
+  live: () => ({ v: 'lobby' }),
   /* Called every few seconds while the lobby is open, so sign-ups appear on their own. */
   poll: refreshPlayers,
 };

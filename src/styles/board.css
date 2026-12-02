@@ -8,3 +8,6 @@
 .lrow .nm{overflow-wrap:anywhere;font-weight:500}
 .lrow .sc{font-family:var(--f-display);font-weight:800;font-size:1.25rem;font-variant-numeric:tabular-nums;text-align:right}
 .lrow .adj{grid-column:2 / -1;display:flex;gap:6px}
+.livebadge{margin:0 0 6px;font:500 .72rem var(--f-mono);letter-spacing:.04em;color:var(--berry-hi)}
+.livebadge.on{color:#6fd39a}
+.lrow.me .nm{color:var(--gold);font-weight:700}
