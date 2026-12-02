@@ -1,14 +1,21 @@
-/* Content pools, loaded from src/content/*.json.
-   Ids are array positions, so they are stable as long as you don't reorder
-   the JSON in the middle of a game. Add new items at the end. */
-import emojiRaw from './content/emoji.json';
-import triviaRaw from './content/trivia.json';
-import bingoRaw from './content/bingo.json';
+/* Content pools. They're fetched from /api/content with the host key, so the answers
+   are never in the public JavaScript that players download.
+   Ids are array positions: add new items at the end of the JSON, don't reorder mid-game. */
 import { shuffle } from './lib/dom.js';
+import { api } from './api.js';
 
-export const EMOJI = emojiRaw.map((c, id) => ({ ...c, id }));
-export const TRIVIA = triviaRaw.map((q, id) => ({ ...q, id, a: q.options.indexOf(q.answer) }));
-export const BINGO = bingoRaw.slice();
+export let EMOJI = [];
+export let TRIVIA = [];
+export let BINGO = [];
+export let contentReady = false;
+
+export async function loadContent() {
+  const d = await api.content();
+  EMOJI = d.emoji.map((c, id) => ({ ...c, id }));
+  TRIVIA = d.trivia.map((q, id) => ({ ...q, id, a: q.options.indexOf(q.answer) }));
+  BINGO = d.bingo.slice();
+  contentReady = true;
+}
 
 /* Pick n items with an even split across categories (e.g. 4 movies + 4 songs),
    topping up from leftovers if a category runs short. Returns ids. */

@@ -20,6 +20,9 @@ async function req(path, opts = {}) {
 export const api = {
   players: () => req('players').then((r) => r.json()),
   check: () => req('check').then((r) => r.json()),
+  content: () => req('content').then((r) => r.json()),
+  publish: (state) => req('live', { method: 'PUT', headers: { 'content-type': 'application/json' }, body: JSON.stringify(state) }),
+  answers: (k) => req('answers?k=' + encodeURIComponent(k)).then((r) => r.json()),
   photos: () => req('photos').then((r) => r.json()).then((d) => d.photos),
   photoBlob: (t) => req('photo?t=' + encodeURIComponent(t)).then((r) => r.blob()),
   reveal: (t) => req('reveal?t=' + encodeURIComponent(t)).then((r) => r.json()),

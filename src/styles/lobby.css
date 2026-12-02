@@ -18,3 +18,7 @@ textarea{width:100%;min-height:92px;background:var(--bg);color:var(--snow);borde
 .run .t{font:500 .9rem var(--f-mono);color:var(--gold);font-variant-numeric:tabular-nums}
 .run .d{color:var(--muted);font-size:.85rem;text-align:right}
 @media (max-width:520px){.run li{grid-template-columns:52px minmax(0,1fr)}.run .d{grid-column:2;text-align:left}}
+.tally{list-style:none;margin:12px 0 0;padding:0}
+.tally li{display:flex;justify-content:space-between;gap:12px;padding:6px 0;border-top:1px solid var(--line)}
+.tally li:first-child{border-top:0;color:var(--gold);font-weight:700}
+.tally .d{color:var(--muted);font-size:.85rem}

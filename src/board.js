@@ -11,5 +11,8 @@ export function renderBoard() {
   }).join('');
   $('#board').innerHTML =
     `<div class="hd"><h3>Leaderboard</h3><button class="btn sm ghost" data-a="adjust" aria-pressed="${ui.adjust}">${ui.adjust ? 'Done' : 'Adjust'}</button></div>` +
+    (ui.live === 'ok'
+      ? '<p class="livebadge on">● Live on players\' screens</p>'
+      : `<p class="livebadge">○ ${ui.live === 'key' ? 'Players can\'t see the game yet: set the host key in the Lobby' : ui.live === 'error' ? 'Can\'t reach the server, retrying…' : 'Connecting…'}</p>`) +
     (rows || '<div class="empty">Add players in the lobby.</div>');
 }

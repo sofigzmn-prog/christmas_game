@@ -1,6 +1,6 @@
 /* Players come from the join page (/api/players). The host screen only keeps scores. */
 import { S, ui } from './state.js';
-import { give, recomputeBingo, P_ } from './scoring.js';
+import { give, recomputeBingo, P_, POINTS } from './scoring.js';
 import { api } from './api.js';
 
 /* Take a player out of the local game and undo anything that depended on them. */
@@ -9,7 +9,7 @@ export function removePlayer(id) {
 
   // Their baby photo is gone, so take back the points others got for guessing it.
   Object.keys(S.bown).filter((t) => S.bown[t] === id).forEach((t) => {
-    (S.aw.b[t] || []).forEach((pid) => give(pid, -1));
+    (S.aw.b[t] || []).forEach((pid) => give(pid, -POINTS.b));
     delete S.aw.b[t];
     delete S.bown[t];
   });
@@ -19,10 +19,9 @@ export function removePlayer(id) {
   Object.keys(S.bg.lines).forEach((k) => { if (S.bg.lines[k].p === id) delete S.bg.lines[k]; });
   recomputeBingo(null);
 
-  [S.aw.e, S.aw.b, S.aw.t].forEach((m) => {
+  [S.aw.e, S.aw.b, S.aw.t, S.aw.c].forEach((m) => {
     Object.keys(m).forEach((k) => { m[k] = m[k].filter((x) => x !== id); });
   });
-  if (S.cutest === id) S.cutest = null;
 }
 
 /* Merge the server list in: new players join with 0 points, names update, deleted ones leave.

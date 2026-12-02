@@ -1,11 +1,17 @@
 # Santa's Brief Night
 
-A one-off Christmas party game for the Marketing team: about 16 players, about 30 minutes, run from the host's shared screen. The host plays too.
+A one-off Christmas party game for the Marketing team: about 16 players, about 30 minutes, on a video call. The host plays too.
 
-- **`/`**: join page. Each person enters their name and **one baby photo** before the party.
-- **`/host`**: host screen. Lobby, Emoji Decode, Baby Photos, Holiday Trivia, Party Bingo, Finale.
+- **`/` (player app):** before the party, each person signs up with their name and **one baby photo**. During the party they keep it open, on a laptop or phone: every question appears there, they answer there, and they see the live leaderboard.
+- **`/host` (host screen):** shared in the call. The host moves through the rounds and presses **Reveal**. Reveal locks the answers and scores everyone automatically.
 
-Baby photos are stored under random tokens. The host screen downloads them **without names**, and asks the server who's in a photo only when Reveal is pressed. That's why the host can play the photo round fairly.
+Rounds: Emoji Decode (multiple choice), Baby Photos (pick a name, then everyone votes for the cutest baby), Holiday Trivia, Party Bingo on the side (the host taps whoever spots each square first), and the Finale.
+
+**Nothing is given away early:**
+- Players get each question without its answer.
+- The questions and answers stay on the server, behind the host key, and are never in the public JavaScript.
+- Baby photos reach the host screen under random tokens, with no names attached. The server gives the name only on Reveal.
+- Nobody can guess their own photo or vote for themselves.
 
 ## Set up (about 5 minutes)
 
@@ -18,7 +24,12 @@ There's nothing else to configure. Photos go to Netlify Blobs, which comes with 
 
 ## On the day
 
-Open `/host` on the laptop you'll share from, in the browser where you saved the host key. Scores are kept in that browser.
+1. Open `/host` on the laptop you'll share from, in the browser where you saved the host key. The leaderboard should say **● Live on players' screens**.
+2. Everyone opens the join link and keeps it open. Anyone playing on a different computer from the one they signed up on uses the **personal link** shown on their "You're registered" screen.
+3. To play as well, the host opens the join link in a second tab or on their phone.
+4. For each question: show it, wait for the "n of N answered" counter, then press **Reveal** (or R). Use the arrow keys to move on. To correct a score, tap a name under "Who got it?" or use **Adjust** on the leaderboard.
+
+Scores live in the host's browser and are pushed to players' screens after every change.
 
 ## After the party
 
@@ -46,12 +57,12 @@ All content is in `src/content/`. `npm run check` (which also runs on every buil
 | `bingo.json` | list of strings, at least 8 |
 | `game.json` | `emojiClues`, `triviaQuestions`, `maxPlayers` |
 
-Since the host is also a player, the emoji and trivia answers should be written by someone else, or the host should skip scoring themselves in those rounds. Add new items at the end of a file, because saved games refer to items by position.
+Emoji clues become multiple choice on their own: the right title plus three others of the same kind. Add new items at the end of a file, because saved games refer to items by position.
 
 ## How it fits together
 
 ```
-index.html / src/join.js       join page (resizes the photo on the phone before upload)
+index.html / src/player.js     player app: sign-up, answering, live leaderboard
 host.html  / src/host.js       host screen: rendering, navigation, events
 netlify/functions/api.mjs      the whole backend: /api/register, players, photos, photo, reveal, player, wipe
 src/api.js                     host-side client (sends the host key)
@@ -67,6 +78,11 @@ src/styles/*.css               split stylesheets
 |---|---|---|
 | `POST /api/register` | anyone | creates or updates one player (name + photo) |
 | `GET /api/players` | anyone | names and whether a photo is in, **never** which photo |
+| `GET /api/live` | anyone | what's on screen now: question and options, the answer only once revealed, the leaderboard |
+| `POST /api/answer` | registered player | saves their choice while the question is open |
+| `GET /api/live-photo` | anyone | the baby photo currently on screen |
+| `PUT /api/live`, `GET /api/answers?k=` | host key | publish the screen / read the answers |
+| `GET /api/content` | host key | emoji, trivia and bingo, answers included |
 | `GET /api/photos`, `/api/photo?t=` | host key | shuffled tokens / image bytes |
 | `GET /api/reveal?t=` | host key | the name for one photo |
 | `DELETE /api/player?id=`, `POST /api/wipe` | host key | removal |

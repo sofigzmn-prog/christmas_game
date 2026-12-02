@@ -1,0 +1,29 @@
+/* Player screen: the brief sheet becomes an answer card. */
+.layout.solo{grid-template-columns:minmax(0,1fr)}
+.layout.solo .stage{max-width:640px;width:100%;margin:0 auto}
+.psheet .q.center{text-align:center;margin:14px 0 18px}
+.polaroid.small{max-width:360px}
+.polaroid.small img{max-height:40vh}
+.popts{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.popts.names{grid-template-columns:repeat(auto-fill,minmax(150px,1fr))}
+@media (max-width:560px){.popts:not(.names){grid-template-columns:minmax(0,1fr)}}
+.popt{display:flex;gap:12px;align-items:center;text-align:left;background:#fff;color:var(--ink);border:2px solid #b9cbc1;border-radius:10px;padding:14px;font:600 1rem var(--f-body);cursor:pointer;overflow-wrap:anywhere;transition:border-color .12s,transform .08s}
+.popt:hover:not(:disabled){border-color:var(--ink)}
+.popt:active:not(:disabled){transform:translateY(1px)}
+.popt:disabled{cursor:default}
+.popt .ol{flex:0 0 auto;display:grid;place-items:center;width:30px;height:30px;border-radius:50%;background:var(--ink);color:var(--snow);font:500 .8rem var(--f-mono)}
+.popt .lbl{flex:1}
+.popt .cnt{font:500 .8rem var(--f-mono);background:var(--gold);color:var(--ink);border-radius:999px;padding:2px 9px}
+.popt.sel{border-color:var(--berry);box-shadow:0 0 0 2px var(--berry) inset}
+.popt.sel .ol{background:var(--berry)}
+.popt.right{background:var(--ink);color:var(--snow);border-color:var(--ink);box-shadow:none}
+.popt.right .ol{background:var(--gold);color:var(--ink)}
+.popt.wrong{background:#fbe3e7;border-color:var(--berry)}
+.popt.dim{opacity:.45}
+.popt.self{opacity:.5}
+.pstatus{margin:16px 0 0;padding-top:12px;border-top:2px dashed #b9cbc1;color:#365246;font-weight:600}
+.pstatus.good{color:#1f7a4d}
+.pstatus.bad,.pstatus.warn{color:var(--berry)}
+.fl.small{font-size:1rem;margin-top:18px}
+.linkrow{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px;align-items:center}
+.linkrow input{min-width:0;background:#fff;color:var(--ink);border:2px solid #b9cbc1;border-radius:10px;padding:8px 10px;font:500 .8rem var(--f-mono)}
