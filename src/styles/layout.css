@@ -1,0 +1,25 @@
+/* Layout: a creative-brief sheet on a spruce-green desk. Stage on the left, live leaderboard on the right. */
+.top{display:flex;flex-direction:column;gap:16px;margin-bottom:24px}
+.brand .tag{color:var(--gold)}
+.brand h1{font-size:clamp(2rem,5vw,3.4rem);font-weight:800;line-height:1;margin-top:6px;letter-spacing:-.02em}
+.brand h1 em{font-style:normal;color:var(--berry-hi)}
+#nav{display:flex;gap:8px;overflow-x:auto;padding-bottom:6px;scrollbar-width:thin}
+#nav button{
+  flex:0 0 auto;display:flex;align-items:center;gap:8px;
+  background:var(--panel);color:var(--muted);border:1px solid var(--line);border-radius:999px;
+  padding:8px 16px 8px 10px;cursor:pointer;font-weight:500;white-space:nowrap;
+}
+#nav button .n{display:grid;place-items:center;width:24px;height:24px;border-radius:50%;background:var(--panel-2);font:500 .75rem var(--f-mono);color:var(--snow)}
+#nav button:hover{color:var(--snow)}
+#nav button[aria-current="step"]{background:var(--snow);color:var(--ink);border-color:var(--snow);font-weight:600}
+#nav button[aria-current="step"] .n{background:var(--berry);color:#fff}
+
+.layout{display:grid;grid-template-columns:minmax(0,1fr) 300px;gap:24px;align-items:start}
+@media (max-width:900px){.layout{grid-template-columns:minmax(0,1fr)}}
+.stage{display:flex;flex-direction:column;gap:20px;min-width:0}
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:22px}
+.panel h3{font-size:1.15rem;font-weight:700}
+.paneltop{display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap;align-items:baseline}
+.vhead .mono{color:var(--gold)}
+.vhead h2{font-size:clamp(1.7rem,3.4vw,2.4rem);font-weight:800;margin:4px 0 8px;letter-spacing:-.015em}
+.vhead p{margin:0;color:var(--muted);max-width:64ch}

@@ -1,0 +1,100 @@
+[
+  {
+    "category": "Global traditions",
+    "question": "In Japan, which meal has become a famous Christmas tradition?",
+    "options": ["Sushi platters", "Fried chicken from KFC", "Ramen", "Tempura"],
+    "answer": "Fried chicken from KFC",
+    "note": "A 1970s ad campaign turned it into a national habit. Many families pre-order their bucket weeks ahead."
+  },
+  {
+    "category": "Pop culture",
+    "question": "In Elf, Buddy says elves stick to the four main food groups: candy, candy canes, candy corns and what?",
+    "options": ["Cookies", "Syrup", "Chocolate", "Gum"],
+    "answer": "Syrup",
+    "note": "Spaghetti with maple syrup is a Buddy classic."
+  },
+  {
+    "category": "Global traditions",
+    "question": "In Catalonia, children hit a log with sticks and sing to it. What is the log supposed to do?",
+    "options": ["Light itself", "Poop out presents and sweets", "Walk back into the forest", "Grow leaves"],
+    "answer": "Poop out presents and sweets",
+    "note": "Meet Caga Tió, the \"pooping log\"."
+  },
+  {
+    "category": "Pop culture",
+    "question": "In Home Alone, which city is the McCallister family flying to when they leave Kevin behind?",
+    "options": ["London", "Rome", "Paris", "Miami"],
+    "answer": "Paris",
+    "note": "In the sequel the family heads to Miami while Kevin ends up in New York."
+  },
+  {
+    "category": "Global traditions",
+    "question": "In Iceland, children leave a shoe in the window for the 13 Yule Lads. What do naughty kids get?",
+    "options": ["A lump of coal", "A wet sock", "Nothing at all", "A rotten potato"],
+    "answer": "A rotten potato",
+    "note": "Good children find a small gift instead."
+  },
+  {
+    "category": "Pop culture",
+    "question": "Which song is generally cited as the best-selling single of all time?",
+    "options": ["Last Christmas", "All I Want for Christmas Is You", "White Christmas (Bing Crosby)", "Jingle Bells"],
+    "answer": "White Christmas (Bing Crosby)",
+    "note": "Estimates run to around 50 million copies sold."
+  },
+  {
+    "category": "Global traditions",
+    "question": "In Mexico, the nine-night celebration that reenacts Mary and Joseph looking for shelter is called what?",
+    "options": ["Las Posadas", "Día de Muertos", "La Guelaguetza", "Carnaval"],
+    "answer": "Las Posadas",
+    "note": "It runs from 16 to 24 December, with songs, piñatas and food."
+  },
+  {
+    "category": "Pop culture",
+    "question": "Rudolph the Red-Nosed Reindeer was created in 1939 as a promotion for which US retailer?",
+    "options": ["Macy's", "Sears", "Montgomery Ward", "Woolworth"],
+    "answer": "Montgomery Ward",
+    "note": "It started as a giveaway booklet, written by a copywriter. One of yours."
+  },
+  {
+    "category": "Global traditions",
+    "question": "Which country is famous for its star-shaped Christmas lanterns called parols?",
+    "options": ["Thailand", "Vietnam", "The Philippines", "Indonesia"],
+    "answer": "The Philippines",
+    "note": "There is even a Giant Lantern Festival in San Fernando."
+  },
+  {
+    "category": "Pop culture",
+    "question": "In what year did Mariah Carey release \"All I Want for Christmas Is You\"?",
+    "options": ["1989", "1994", "1999", "2004"],
+    "answer": "1994",
+    "note": "It first reached number one on the US Hot 100 in 2019."
+  },
+  {
+    "category": "Global traditions",
+    "question": "On 13 December, Swedes celebrate Saint Lucia with a procession of people wearing what?",
+    "options": ["Fur capes", "A crown of candles", "Red masks", "Straw hats"],
+    "answer": "A crown of candles",
+    "note": "Traditionally with saffron buns and lots of singing."
+  },
+  {
+    "category": "Pop culture",
+    "question": "Whose 1930s advertising helped cement Santa's red-suit image around the world?",
+    "options": ["Pepsi", "Coca-Cola", "Hershey's", "Kellogg's"],
+    "answer": "Coca-Cola",
+    "note": "Artist Haddon Sundblom painted Santa for them from 1931."
+  },
+  {
+    "category": "Global traditions",
+    "question": "Which country closes streets so people can roller-skate to early morning Christmas Mass in its capital?",
+    "options": ["Chile", "Peru", "Venezuela", "Colombia"],
+    "answer": "Venezuela",
+    "note": "Children traditionally tie a string to their toe and dangle it out the window for skaters to tug."
+  },
+  {
+    "category": "Global traditions",
+    "question": "On Christmas Eve, Norwegians traditionally hide their brooms. Why?",
+    "options": ["To keep witches from stealing them", "So Santa does not trip", "To save them for spring", "To keep the chimney clear"],
+    "answer": "To keep witches from stealing them",
+    "note": "The old belief is that witches and spirits are out that night."
+  }
+]

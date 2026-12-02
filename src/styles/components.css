@@ -1,0 +1,29 @@
+/* The paper "brief" sheet */
+.sheet{background:var(--snow);color:var(--ink);border-radius:6px;padding:24px 28px 28px;position:relative;box-shadow:0 22px 40px -24px rgba(0,0,0,.7)}
+.sheet::after{content:"";position:absolute;left:0;right:0;bottom:-7px;height:7px;background:radial-gradient(circle at 7px 0,var(--snow) 5px,transparent 5.5px) 0 0/14px 7px repeat-x}
+.sheet .lab{display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap;color:#4b6a5c;border-bottom:2px dashed #b9cbc1;padding-bottom:10px;margin-bottom:18px}
+.chip{display:inline-block;border-radius:999px;padding:2px 10px;background:var(--ink);color:var(--snow);font:500 .7rem var(--f-mono);letter-spacing:.08em;text-transform:uppercase}
+.chip.berry{background:var(--berry);color:#fff}
+.chip.gold{background:var(--gold);color:var(--ink)}
+
+/* Buttons */
+.row{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+.btn{background:var(--panel-2);color:var(--snow);border:1px solid var(--line);border-radius:10px;padding:10px 18px;font-weight:600;cursor:pointer;transition:transform .08s,background .15s}
+.btn:hover{background:#26503f}
+.btn:active{transform:translateY(1px)}
+.btn.primary{background:var(--berry);border-color:transparent;color:#fff}
+.btn.primary:hover{background:#dd2a47}
+.btn.gold{background:var(--gold);border-color:transparent;color:var(--ink)}
+.btn.gold:hover{background:#ffd877}
+.btn.sm{padding:5px 11px;font-size:.85rem;border-radius:8px}
+.btn.ghost{background:transparent}
+.btn:disabled{opacity:.45;cursor:default}
+
+/* Award grid: one tap per player */
+.pgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(128px,1fr));gap:8px;margin-top:14px}
+.pbtn{background:var(--panel-2);color:var(--snow);border:1px solid var(--line);border-radius:10px;padding:10px 12px;font-weight:600;cursor:pointer;text-align:left;overflow-wrap:anywhere;display:flex;justify-content:space-between;gap:8px;align-items:center}
+.pbtn:hover:not(:disabled){background:#26503f}
+.pbtn.on{background:var(--gold);color:var(--ink);border-color:var(--gold)}
+.pbtn.on::after{content:"+1";font:500 .75rem var(--f-mono)}
+.pbtn.on.b3::after{content:"+3"}
+.pbtn:disabled{opacity:.35;cursor:default}

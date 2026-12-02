@@ -1,0 +1,17 @@
+/* Committed dark look, no theme toggle. */
+:root{
+  --bg:#0f221c;
+  --panel:#163027;
+  --panel-2:#1d3d32;
+  --line:#2d5646;
+  --snow:#eef4f0;
+  --ink:#10241d;
+  --muted:#9bb8ab;
+  --berry:#c8223d;
+  --berry-hi:#ff6b80;
+  --gold:#f4c65a;
+  --f-display:'Bricolage Grotesque','Arial Black',system-ui,sans-serif;
+  --f-body:'Inter',system-ui,-apple-system,'Segoe UI',sans-serif;
+  --f-mono:'DM Mono',ui-monospace,Menlo,Consolas,monospace;
+  color-scheme:dark;
+}
