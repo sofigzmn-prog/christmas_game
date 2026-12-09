@@ -11,25 +11,20 @@
 .livebadge{margin:0 0 6px;font:500 .72rem var(--f-mono);letter-spacing:.04em;color:var(--berry-hi)}
 .livebadge.on{color:#6fd39a}
 .lrow.me .nm{color:var(--gold);font-weight:700}
-/* movement since the round began */
-.lrow{grid-template-columns:26px minmax(0,1fr) auto auto;position:relative}
-.lrow .mv{display:flex;flex-direction:column;align-items:flex-end;font:600 .78rem var(--f-mono);line-height:1.1;min-width:3ch}
-.lrow .mv small{font-size:.68rem;font-weight:500;color:var(--muted)}
-.lrow .mv.up{color:#6fd39a}
-.lrow .mv.down{color:var(--berry-hi)}
-.lrow .mv.same{color:var(--muted)}
-.mvcap{margin:0 0 6px;font:500 .7rem var(--f-mono);color:var(--muted);letter-spacing:.03em}
 
 /* Standings between rounds */
 .standings .lrow{padding:12px 4px;font-size:1.1rem}
 .standings .lrow .rk{font-size:1rem}
 .standings .lrow .sc{font-size:1.6rem}
-.standings .lrow .mv{font-size:.95rem}
-.standings .lrow .mv small{font-size:.8rem}
 .standings .lrow.me{background:rgba(244,198,90,.08);border-radius:8px}
 .shl{margin:0 0 12px;color:var(--snow)}
 .shl strong{color:var(--gold)}
-.board .pbingo{margin-top:0}
-.board .plead{margin-top:20px}
+.board .plead{margin-top:0}
 .standings .you{margin:0 0 6px;font-size:1.1rem}
 .standings h2{font-size:clamp(1.5rem,3vw,2.1rem)}
+
+/* Someone just scored: their row lights up while the number counts up, then it moves. */
+.lrow{transition:background .4s,box-shadow .4s}
+.lrow.gain{background:rgba(244,198,90,.16);box-shadow:inset 3px 0 0 var(--gold);border-radius:6px}
+.lrow.gain .sc{color:var(--gold)}
+.vsub{margin:0 0 4px;color:var(--muted);font:500 .95rem var(--f-mono);letter-spacing:.06em;text-transform:uppercase}

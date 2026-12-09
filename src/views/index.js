@@ -5,7 +5,7 @@ import baby from './baby.js';
 import trivia from './trivia.js';
 import finale from './finale.js';
 import standings from './standings.js';
+import drumroll from './drumroll.js';
 
-/* Party Bingo isn't here: it's a drawer available on every screen (see bingo.js). */
-export const VIEWS = [lobby, emoji, baby, trivia, finale, standings]; // standings: between rounds, not in the nav
+export const VIEWS = [lobby, emoji, baby, trivia, finale, standings, drumroll]; // standings and drumroll aren't in the nav
 export const viewById = (id) => VIEWS.find((v) => v.id === id) || lobby;

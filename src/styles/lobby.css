@@ -22,3 +22,5 @@ textarea{width:100%;min-height:92px;background:var(--bg);color:var(--snow);borde
 .tally li{display:flex;justify-content:space-between;gap:12px;padding:6px 0;border-top:1px solid var(--line)}
 .tally li:first-child{border-top:0;color:var(--gold);font-weight:700}
 .tally .d{color:var(--muted);font-size:.85rem}
+.prow.mprow{grid-template-columns:minmax(0,1fr) auto auto}
+@media (max-width:560px){.prow.mprow{grid-template-columns:1fr 1fr}.prow.mprow input{grid-column:1 / -1}}

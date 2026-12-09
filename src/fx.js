@@ -53,3 +53,56 @@ export function startSnow() {
     requestAnimationFrame(f);
   })();
 }
+
+/* ---------- drumroll ----------
+   Made in the browser with Web Audio (no sound files): a snare roll that builds while it
+   plays, and a cymbal crash for the reveal. Starting needs a click, which the host gives. */
+let ac = null;
+let roll = null;
+
+function noise(seconds) {
+  const b = ac.createBuffer(1, Math.ceil(ac.sampleRate * seconds), ac.sampleRate);
+  const d = b.getChannelData(0);
+  for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
+  return b;
+}
+
+function hit(t, vol, { len = 0.12, freq = 1800, q = 0.8, type = 'bandpass' } = {}) {
+  const src = ac.createBufferSource();
+  src.buffer = noise(len);
+  const f = ac.createBiquadFilter();
+  f.type = type; f.frequency.value = freq; f.Q.value = q;
+  const g = ac.createGain();
+  g.gain.setValueAtTime(vol, t);
+  g.gain.exponentialRampToValueAtTime(0.001, t + len);
+  src.connect(f).connect(g).connect(ac.destination);
+  src.start(t);
+}
+
+export function startDrumroll() {
+  stopDrumroll();
+  try { ac = ac || new (window.AudioContext || window.webkitAudioContext)(); } catch (e) { return; }
+  ac.resume?.();
+  const t0 = ac.currentTime + 0.05;
+  let next = t0;
+  roll = setInterval(() => {
+    // Schedule a little ahead so the roll stays even; it swells over the first 8 seconds.
+    while (next < ac.currentTime + 0.2) {
+      const swell = Math.min(1, (next - t0) / 8);
+      hit(next, (0.05 + 0.2 * swell) * (0.8 + Math.random() * 0.4), { len: 0.08 });
+      next += 0.045 + Math.random() * 0.008;
+    }
+  }, 50);
+}
+
+export function stopDrumroll() {
+  if (roll) { clearInterval(roll); roll = null; }
+}
+
+export function crash() {
+  stopDrumroll();
+  if (!ac) return;
+  const t = ac.currentTime + 0.02;
+  hit(t, 0.5, { len: 0.25, freq: 120, q: 1, type: 'lowpass' }); // the bass drum under it
+  hit(t, 0.35, { len: 2.2, freq: 6000, q: 0.5, type: 'highpass' }); // the cymbal
+}

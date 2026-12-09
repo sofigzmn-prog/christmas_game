@@ -18,7 +18,6 @@ function fresh() {
     rev: {}, // question key -> true once revealed (answers are locked from then on)
     after: null, // standings screen: { round just finished, next view }
     base: null, // leaderboard snapshot when the current round first scored: { round, label, rank, score }
-    bg: { o: null, hits: {}, lines: {}, cid: null, seen: {} }, // bingo: card, square -> player, line -> {p}, card id, player claims already applied
     aw: { e: {}, b: {}, t: {}, c: {} }, // awards per round: key -> [playerId]
     awp: { e: {}, b: {}, t: {}, c: {} }, // points each awarded player got: key -> { playerId: points }
   };
@@ -36,8 +35,7 @@ try {
 
 S.aw = S.aw || {};
 ['e', 'b', 't', 'c'].forEach((k) => { S.aw[k] = S.aw[k] || {}; });
-S.bg = S.bg || { o: null, hits: {}, lines: {} };
-S.bg.seen = S.bg.seen || {};
+delete S.bg; // Party Bingo was removed; drop it from games saved before then
 S.bown = S.bown || {};
 S.rev = S.rev || {};
 S.eopts = S.eopts || {};
@@ -46,7 +44,7 @@ S.awp = S.awp || {};
 ['e', 'b', 't', 'c'].forEach((k) => { S.awp[k] = S.awp[k] || {}; });
 S.gid = S.gid || newGid();
 
-export const ui = { stAnim: false, bingoOpen: false, timer: null, adjust: false, bsel: null, keyOk: null, syncError: '', notice: '', live: null, answered: { key: null, n: 0 }, err: '' };
+export const ui = { drumMuted: false, podium: false, stAnim: false, timer: null, adjust: false, keyOk: null, syncError: '', notice: '', live: null, answered: { key: null, n: 0 }, err: '' };
 
 export function save() {
   try { localStorage.setItem(STORAGE_KEY, JSON.stringify(S)); } catch (e) { /* ignore */ }
@@ -60,7 +58,6 @@ export function resetGame() {
   S.players.forEach((p) => { p.score = 0; });
   Object.assign(S, {
     gid: newGid(),
-    bg: { o: null, hits: {}, lines: {}, cid: null, seen: {} },
     aw: { e: {}, b: {}, t: {}, c: {} },
     awp: { e: {}, b: {}, t: {}, c: {} },
     eo: null, ei: 0, eopts: {}, est: {},
@@ -70,7 +67,6 @@ export function resetGame() {
     base: null,
     view: 'lobby',
   });
-  ui.bsel = null;
 }
 
 /* After "Delete everything": no players, no photos, nothing remembered. */

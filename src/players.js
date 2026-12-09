@@ -1,6 +1,6 @@
 /* Players come from the join page (/api/players). The host screen only keeps scores. */
 import { S, ui } from './state.js';
-import { give, recomputeBingo, P_, POINTS } from './scoring.js';
+import { give, P_, POINTS } from './scoring.js';
 import { api } from './api.js';
 
 /* Take a player out of the local game and undo anything that depended on them. */
@@ -14,11 +14,6 @@ export function removePlayer(id) {
     delete S.bown[t];
   });
 
-  // Clear their bingo squares and lines, then re-check lines that may have broken.
-  Object.keys(S.bg.hits).forEach((k) => { if (S.bg.hits[k] === id) delete S.bg.hits[k]; });
-  Object.keys(S.bg.lines).forEach((k) => { if (S.bg.lines[k].p === id) delete S.bg.lines[k]; });
-  recomputeBingo(null);
-
   [S.aw.e, S.aw.b, S.aw.t, S.aw.c].forEach((m) => {
     Object.keys(m).forEach((k) => { m[k] = m[k].filter((x) => x !== id); });
   });
@@ -27,15 +22,16 @@ export function removePlayer(id) {
 /* Merge the server list in: new players join with 0 points, names update, deleted ones leave.
    Returns true if anything changed. */
 export function syncPlayers(list) {
-  const before = JSON.stringify(S.players.map((p) => [p.id, p.name, p.hasPhoto]));
+  const sig = () => JSON.stringify(S.players.map((p) => [p.id, p.name, p.hasPhoto, p.photoOnly]));
+  const before = sig();
   const ids = new Set(list.map((p) => p.id));
   S.players.filter((p) => !ids.has(p.id)).forEach((p) => removePlayer(p.id));
   list.forEach((r) => {
     const p = P_(r.id);
-    if (p) { p.name = r.name; p.hasPhoto = r.hasPhoto; }
-    else S.players.push({ id: r.id, name: r.name, hasPhoto: r.hasPhoto, score: 0 });
+    if (p) { p.name = r.name; p.hasPhoto = r.hasPhoto; p.photoOnly = !!r.photoOnly; }
+    else S.players.push({ id: r.id, name: r.name, hasPhoto: r.hasPhoto, photoOnly: !!r.photoOnly, score: 0 });
   });
-  return JSON.stringify(S.players.map((p) => [p.id, p.name, p.hasPhoto])) !== before;
+  return sig() !== before;
 }
 
 export async function refreshPlayers() {

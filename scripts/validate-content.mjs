@@ -21,7 +21,6 @@ const str = (v) => typeof v === 'string' && v.trim().length > 0;
 const game = load('game.json') || {};
 const emoji = load('emoji.json');
 const trivia = load('trivia.json');
-const bingo = load('bingo.json');
 
 function countBy(arr, key) {
   const m = {};
@@ -84,16 +83,10 @@ if (Array.isArray(trivia)) {
   checkBalance('trivia.json', trivia, 'category', n);
 } else if (trivia) errors.push('trivia.json: must be a list [ ... ]');
 
-if (Array.isArray(bingo)) {
-  if (bingo.some((s) => !str(s))) errors.push('bingo.json: every square must be non-empty text');
-  if (new Set(bingo).size !== bingo.length) errors.push('bingo.json: duplicate squares');
-  if (bingo.length < 8) errors.push(`bingo.json: needs at least 8 squares, has ${bingo.length}`);
-} else if (bingo) errors.push('bingo.json: must be a list [ ... ]');
-
 warnings.forEach((w) => console.warn('⚠ ' + w));
 if (errors.length) {
   errors.forEach((e) => console.error('✖ ' + e));
   console.error(`\nContent check failed with ${errors.length} error(s).`);
   process.exit(1);
 }
-console.log(`✔ Content OK: ${emoji.length} emoji clues, ${trivia.length} trivia questions, ${bingo.length} bingo squares.`);
+console.log(`✔ Content OK: ${emoji.length} emoji clues and ${trivia.length} trivia questions.`);

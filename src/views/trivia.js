@@ -56,7 +56,7 @@ function render() {
       `<div class="sheet">${lab}<div class="ready"><div class="bigemoji" aria-hidden="true">❓</div>` +
       `<p>The question stays hidden until you start it. Then everyone has ${TRIVIA_SECONDS} seconds.</p>` +
       '<button class="btn primary" data-a="t-start">Start question (S)</button></div></div>' +
-      notice(ui.err) + step.controls({ revealed: false, nextLabel: 'Next question', onward: 'finale', onwardLabel: 'To the finale' });
+      notice(ui.err) + step.controls({ revealed: false, nextLabel: 'Next question', onward: 'drumroll', onwardLabel: 'To the finale' });
   }
   return head() +
     `<div class="sheet">${lab}` +
@@ -64,7 +64,7 @@ function render() {
     `<div class="q">${esc(q.question)}</div>${optsHTML(q.options, q.a, revealed)}` +
     (revealed && q.note ? `<div class="qnote">${esc(q.note)}</div>` : '') + '</div>' +
     notice(ui.err) +
-    step.controls({ revealed, nextLabel: 'Next question', onward: 'finale', onwardLabel: 'To the finale' }) +
+    step.controls({ revealed, nextLabel: 'Next question', onward: 'drumroll', onwardLabel: 'To the finale' }) +
     `<div class="panel"><div class="paneltop"><h3>Who got it right?</h3>${revealed ? '<span class="hint">Faster answers score more. Tap a name to correct it.</span>' : answeredHTML(k)}</div>` +
     (revealed ? pgrid('t', q.id, null) : '<p class="empty">Answers come in on everyone\'s screen. They lock when the timer runs out, or press Reveal to end it early.</p>') + '</div>';
 }

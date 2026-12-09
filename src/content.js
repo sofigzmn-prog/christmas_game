@@ -6,14 +6,12 @@ import { api } from './api.js';
 
 export let EMOJI = [];
 export let TRIVIA = [];
-export let BINGO = [];
 export let contentReady = false;
 
 export async function loadContent() {
   const d = await api.content();
   EMOJI = d.emoji.map((c, id) => ({ ...c, id }));
   TRIVIA = d.trivia.map((q, id) => ({ ...q, id, a: q.options.indexOf(q.answer) }));
-  BINGO = d.bingo.slice();
   contentReady = true;
 }
 

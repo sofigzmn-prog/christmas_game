@@ -53,8 +53,8 @@ function onTimeUp(key) {
   if (c && keyOf(c) === key && !S.rev[key] && !isRevealing()) reveal();
 }
 
-const head = () => vhead('Round 1 of 3 · about 6 min', 'Emoji Decode',
-  `Guess the Christmas movie, song, book or TV show from the emojis. Each clue runs for ${EMOJI_SECONDS} seconds and everyone picks A to D on their own screen. A right answer is worth ${EMOJI_MAX} points if it's instant, down to ${EMOJI_MIN} at the buzzer. When time's up the answers lock and score themselves.`);
+const head = () => vhead('Round 1 of 3 · about 8 min', 'Emoji Decode',
+  `Guess the Christmas movie, song, book or TV show from the emojis. Each clue runs for ${EMOJI_SECONDS} seconds and everyone picks A to D on their own screen. A right answer is worth ${EMOJI_MAX} points if it's instant, down to ${EMOJI_MIN} at the buzzer.`);
 
 const KIND_CHIP = { Movie: ' berry', Song: '', Book: ' gold', 'TV Show': ' gold' };
 

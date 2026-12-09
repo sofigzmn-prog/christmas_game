@@ -19,6 +19,8 @@ async function req(path, opts = {}) {
 
 export const api = {
   players: () => req('players').then((r) => r.json()),
+  // The host's own baby photo, in the game without them playing. fd: name, photo, [id, edit].
+  hostPhoto: (fd) => { fd.append('photoOnly', '1'); return req('register', { method: 'POST', body: fd }).then((r) => r.json()); },
   check: () => req('check').then((r) => r.json()),
   content: () => req('content').then((r) => r.json()),
   publish: (state) => req('live', { method: 'PUT', headers: { 'content-type': 'application/json' }, body: JSON.stringify(state) }).then((r) => r.json()),
@@ -27,7 +29,5 @@ export const api = {
   photoBlob: (t) => req('photo?t=' + encodeURIComponent(t)).then((r) => r.blob()),
   reveal: (t) => req('reveal?t=' + encodeURIComponent(t)).then((r) => r.json()),
   removePlayer: (id) => req('player?id=' + encodeURIComponent(id), { method: 'DELETE' }),
-  bingoClaims: (c) => req('bingo-claims?c=' + encodeURIComponent(c)).then((r) => r.json()),
-  bingoUnclaim: (c, p) => req(`bingo-claim?c=${encodeURIComponent(c)}&p=${p}`, { method: 'DELETE' }),
   wipe: () => req('wipe', { method: 'POST' }).then((r) => r.json()),
 };

@@ -1,6 +1,6 @@
 import { S, ui } from '../state.js';
 import { esc } from '../lib/dom.js';
-import { byName, setAwards, awardPoints, markRoundStart } from '../scoring.js';
+import { byName, playing, setAwards, awardPoints, markRoundStart } from '../scoring.js';
 import { api } from '../api.js';
 import { bus } from '../bus.js';
 
@@ -15,7 +15,8 @@ export const needContent = (head) => head +
 /* One tap-to-award button per player (host override). kind: 'e' | 'b' | 't' | 'c'. */
 export function pgrid(kind, key, disabledId, extraClass = '') {
   const aw = S.aw[kind][key] || [];
-  return '<div class="pgrid">' + S.players.slice().sort(byName).map((p) => {
+  // The cutest baby can be anyone with a photo; every other award goes to players only.
+  return '<div class="pgrid">' + (kind === 'c' ? S.players.slice() : playing()).sort(byName).map((p) => {
     const on = aw.includes(p.id);
     const pts = on ? ` data-pts="${awardPoints(kind, key, p.id)}"` : '';
     return `<button class="pbtn${extraClass}${on ? ' on' : ''}"${pts} data-a="award" data-k="${kind}" data-key="${esc(key)}" data-id="${esc(p.id)}"${p.id === disabledId ? ' disabled' : ''} aria-pressed="${on}"><span>${esc(p.name)}</span></button>`;
@@ -25,7 +26,7 @@ export function pgrid(kind, key, disabledId, extraClass = '') {
 /* "7 of 16 answered", kept up to date by host.js while the question is open. */
 export function answeredHTML(key) {
   const n = ui.answered.key === key ? ui.answered.n : 0;
-  return `<span class="hint" id="answered" data-key="${esc(key)}">${n} of ${S.players.length} answered</span>`;
+  return `<span class="hint" id="answered" data-key="${esc(key)}">${n} of ${playing().length} answered</span>`;
 }
 
 const L = ['A', 'B', 'C', 'D'];

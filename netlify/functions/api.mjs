@@ -1,22 +1,20 @@
 // The whole backend: one function, routed by path, storing everything in Netlify Blobs.
 //
 // Public (players):
-//   POST /api/register    form: name, photo, [id, edit]        -> { id, edit, name }
-//   GET  /api/players                                          -> [{ id, name, hasPhoto }]
+//   POST /api/register    form: name, photo, [photoOnly, id, edit] -> { id, edit, name, photoOnly }
+//                         photoOnly=1 (host key only): the host's baby photo is in the game, but they don't play
+//   GET  /api/players                                          -> [{ id, name, hasPhoto, photoOnly }]
 //   GET  /api/live                                             -> what the host is showing right now
 //   POST /api/answer      json: { id, edit, key, choice }      -> { ok }
 //   GET  /api/live-photo                                       -> the baby photo currently on screen
-//   POST /api/bingo-claim json: { id, edit, card, pos }        -> { ok } first to claim a square gets it
 // Host only (header x-host-key must equal the HOST_KEY env var):
 //   GET    /api/check                                          -> { ok }
-//   GET    /api/content                                        -> emoji, trivia, bingo (with answers)
+//   GET    /api/content                                        -> emoji, trivia (with answers)
 //   PUT    /api/live                                           -> publish the current screen
 //   GET    /api/answers?k=KEY                                  -> [{ id, choice, ms }]
 //   GET    /api/photos                                         -> { photos: [token] }   (no names!)
 //   GET    /api/photo?t=TOKEN                                  -> image bytes
 //   GET    /api/reveal?t=TOKEN                                 -> { id, name }
-//   GET    /api/bingo-claims?c=CARD                            -> [{ pos, id, at }]
-//   DELETE /api/bingo-claim?c=CARD&p=POS                       -> { ok }  (host undid a claim)
 //   DELETE /api/player?id=ID                                   -> { ok }
 //   POST   /api/wipe                                           -> { ok, deleted }
 //
@@ -26,7 +24,6 @@ import { getStore } from '@netlify/blobs';
 import game from '../../src/content/game.json' with { type: 'json' };
 import emoji from '../../src/content/emoji.json' with { type: 'json' };
 import trivia from '../../src/content/trivia.json' with { type: 'json' };
-import bingo from '../../src/content/bingo.json' with { type: 'json' };
 
 const MAX_PLAYERS = game.maxPlayers ?? 24;
 const NAME_MAX = 28;
@@ -37,6 +34,9 @@ const store = () => getStore({ name: 'santas-brief-night', consistency: 'strong'
 const rid = (n = 12) => crypto.randomUUID().replace(/-/g, '').slice(0, n);
 const json = (data, status = 200, headers = {}) =>
   new Response(JSON.stringify(data), { status, headers: { 'content-type': 'application/json', 'cache-control': 'no-store', ...headers } });
+// Avoid 403 and 404 for refusals: `netlify dev` treats those as "not here" and retries the
+// path as a page, so the player saw "Wrong host key" instead of the real message.
+// 410 = this registration is gone (the player app then shows the sign-up form again).
 const fail = (error, status = 400) => json({ error }, status);
 
 async function allPlayers(s) {
@@ -60,13 +60,16 @@ async function register(req, s) {
   const file = form.get('photo');
   const id = form.get('id');
   const edit = form.get('edit');
+  const photoOnly = form.get('photoOnly') === '1';
+  // Only the host adds a photo without playing (from the Lobby), so it needs the host key.
+  if (photoOnly && (!process.env.HOST_KEY || req.headers.get('x-host-key') !== process.env.HOST_KEY)) return fail('Wrong host key', 401);
   if (!name) return fail('Please enter your name');
 
   const players = await allPlayers(s);
   let me = null;
   if (id) {
     me = players.find((p) => p.id === id);
-    if (!me || me.edit !== edit) return fail('This registration is no longer valid. Please register again.', 403);
+    if (!me || me.edit !== edit) return fail('This registration is no longer valid. Please register again.', 410);
   }
   if (players.some((p) => p !== me && p.name.toLowerCase() === name.toLowerCase())) {
     return fail('That name is already taken. Add your surname or an initial.', 409);
@@ -78,9 +81,9 @@ async function register(req, s) {
     if (!TYPES.includes(file.type)) return fail('Please use a JPG, PNG or WebP photo');
     if (file.size > MAX_BYTES) return fail('That photo is too big, please pick a smaller one');
   }
-  if (!me && players.length >= MAX_PLAYERS) return fail('The game is full', 403);
+  if (!me && players.length >= MAX_PLAYERS) return fail('The game is full', 409);
 
-  const rec = me ? { ...me, name } : { id: rid(), edit: rid(24), name, photo: null, at: Date.now() };
+  const rec = me ? { ...me, name, photoOnly: photoOnly || !!me.photoOnly } : { id: rid(), edit: rid(24), name, photoOnly, photo: null, at: Date.now() };
   if (hasFile) {
     const token = rid(16);
     await s.set('photos/' + token, await file.arrayBuffer(), { metadata: { type: file.type } });
@@ -88,14 +91,15 @@ async function register(req, s) {
     rec.photo = token;
   }
   await s.setJSON('players/' + rec.id, rec);
-  return json({ id: rec.id, edit: rec.edit, name: rec.name });
+  return json({ id: rec.id, edit: rec.edit, name: rec.name, photoOnly: rec.photoOnly });
 }
 
 async function answer(req, s) {
   let body;
   try { body = await req.json(); } catch { return fail('Expected JSON'); }
   const p = await authPlayer(s, body.id, body.edit);
-  if (!p) return fail('We could not find your registration. Sign up again from the join link.', 403);
+  if (!p) return fail('We could not find your registration. Sign up again from the join link.', 410);
+  if (p.photoOnly) return fail("You're only in the game with your baby photo, so there's nothing to answer.", 409);
   const st = await getLive(s);
   if (!st || st.v !== 'question' || st.key !== body.key) return fail('This question is no longer on screen', 409);
   if (st.phase !== 'open') return fail('Answers are closed for this one', 409);
@@ -111,27 +115,6 @@ async function answer(req, s) {
   if (st.kind === 'vote' && choice === p.id) return fail('No voting for yourself!', 409);
   // ms = time from the question opening to this (latest) pick; changing your answer restarts nothing.
   await s.setJSON(`answers/${st.key}/${p.id}`, { choice, at: now, ms: st.start ? now - st.start : null });
-  return json({ ok: true });
-}
-
-/* Party Bingo: a player taps a square they just saw happen. First claim wins; the host
-   screen picks claims up within a couple of seconds and scores them. */
-async function bingoClaim(req, s) {
-  let body;
-  try { body = await req.json(); } catch { return fail('Expected JSON'); }
-  const p = await authPlayer(s, body.id, body.edit);
-  if (!p) return fail('We could not find your registration. Sign up again from the join link.', 403);
-  const st = await getLive(s);
-  const b = st && st.bingo;
-  const pos = Number(body.pos);
-  if (!b || !b.cid || b.cid !== body.card) return fail('That bingo card has changed. Have another look.', 409);
-  const cell = Number.isInteger(pos) ? b.cells?.[pos] : null;
-  if (!cell || cell.t == null) return fail('Unknown square');
-  if (cell.by != null) return fail(`Already spotted by ${cell.by}!`, 409);
-  const key = `bingo/${b.cid}/${pos}`;
-  const prev = await s.get(key, { type: 'json' });
-  if (prev) return fail(prev.id === p.id ? 'You already claimed this one.' : 'Someone beat you to it!', 409);
-  await s.setJSON(key, { id: p.id, at: Date.now() });
   return json({ ok: true });
 }
 
@@ -162,14 +145,13 @@ export default async (req) => {
     if (route === 'register' && req.method === 'POST') return await register(req, s);
     if (route === 'players' && GET) {
       const list = (await allPlayers(s))
-        .map((p) => ({ id: p.id, name: p.name, hasPhoto: !!p.photo }))
+        .map((p) => ({ id: p.id, name: p.name, hasPhoto: !!p.photo, photoOnly: !!p.photoOnly }))
         .sort((a, b) => a.name.localeCompare(b.name));
       return json(list);
     }
     // x-now lets players line their countdown up with the server's clock.
     if (route === 'live' && GET) return json((await getLive(s)) || { v: 'lobby' }, 200, { 'x-now': String(Date.now()) });
     if (route === 'answer' && req.method === 'POST') return await answer(req, s);
-    if (route === 'bingo-claim' && req.method === 'POST') return await bingoClaim(req, s);
     if (route === 'live-photo' && GET) {
       const st = await getLive(s);
       if (!st || st.kind !== 'baby' || !st.photo) return fail('No photo on screen', 404);
@@ -182,7 +164,7 @@ export default async (req) => {
     if (req.headers.get('x-host-key') !== key) return fail('Wrong host key', 401);
 
     if (route === 'check') return json({ ok: true });
-    if (route === 'content' && GET) return json({ emoji, trivia, bingo });
+    if (route === 'content' && GET) return json({ emoji, trivia });
 
     if (route === 'live' && req.method === 'PUT') {
       const text = await req.text();
@@ -222,20 +204,6 @@ export default async (req) => {
       const p = (await allPlayers(s)).find((x) => x.photo && x.photo === t);
       if (!p) return fail('Photo not found', 404);
       return json({ id: p.id, name: p.name });
-    }
-
-    if (route === 'bingo-claims' && GET) {
-      const c = url.searchParams.get('c') || '';
-      const { blobs } = await s.list({ prefix: `bingo/${c}/` });
-      const rows = await Promise.all(blobs.map(async (b) => {
-        const v = await s.get(b.key, { type: 'json' });
-        return v ? { pos: Number(b.key.split('/').pop()), id: v.id, at: v.at } : null;
-      }));
-      return json(rows.filter(Boolean));
-    }
-    if (route === 'bingo-claim' && req.method === 'DELETE') {
-      await s.delete(`bingo/${url.searchParams.get('c') || ''}/${Number(url.searchParams.get('p'))}`);
-      return json({ ok: true });
     }
 
     if (route === 'player' && req.method === 'DELETE') {

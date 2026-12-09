@@ -3,11 +3,13 @@
 import './styles/index.css';
 import './styles/join.css';
 import './styles/player.css';
-import { $, esc } from './lib/dom.js';
+import { $, esc, reduced } from './lib/dom.js';
 import { startSnow, confetti } from './fx.js';
 import { NAME_MAX } from './config.js';
+import { shrink } from './lib/image.js';
 import { remainingMs, paintTimer, timerHTML } from './lib/timer.js';
-import { moveHTML, moveCaption, flip } from './lib/leader.js';
+import { rowHTML, animateRows } from './lib/leader.js';
+import { podiumHTML, WINNER_LANDS_MS, PODIUM_MS } from './lib/podium.js';
 
 const ME_KEY = 'sbn-me';
 const ANS_KEY = 'sbn-answers';
@@ -41,16 +43,6 @@ async function claimFromHash() {
 const personalLink = () => `${location.origin}/#p=${me.id}.${me.edit}`;
 
 /* ---------- sign-up ---------- */
-async function shrink(f) {
-  const bmp = await createImageBitmap(f, { imageOrientation: 'from-image' });
-  const scale = Math.min(1, 1200 / Math.max(bmp.width, bmp.height));
-  const c = document.createElement('canvas');
-  c.width = Math.round(bmp.width * scale);
-  c.height = Math.round(bmp.height * scale);
-  c.getContext('2d').drawImage(bmp, 0, 0, c.width, c.height);
-  return new Promise((res, rej) => c.toBlob((b) => (b ? res(b) : rej(new Error('encode'))), 'image/jpeg', 0.85));
-}
-
 function formHTML() {
   const updating = !!me;
   return `<form class="sheet jform" id="jf" novalidate>
@@ -76,8 +68,8 @@ const L = ['A', 'B', 'C', 'D'];
 function waitingHTML() {
   return `<div class="sheet jdone">
     <div class="lab mono"><span>You're registered</span><span class="chip gold">✓</span></div>
-    <h2>You're in, ${esc(me.name)}!</h2>
-    <p>Your baby photo is in and hidden. During the party, keep this page open: the questions appear here and you answer here. Scores are counted automatically.</p>
+    <h2>The Holiday Huddle</h2>
+    <p>Your baby photo is safely tucked under the tree. Hang tight on this screen while the rest of the marketing elves join the room. As soon as we start, questions will pop up right here and scores will tally automatically.</p>
     <p class="fl small">Playing on a different computer on the day?</p>
     <p class="hint dark">Open your personal link there. Keep it to yourself: it lets anyone answer as you.</p>
     <div class="linkrow"><input type="text" readonly value="${esc(personalLink())}" aria-label="Your personal game link"><button class="btn dark" type="button" data-a="copy">${copied ? 'Copied' : 'Copy'}</button></div>
@@ -144,18 +136,18 @@ function questionHTML(q) {
   </div>`;
 }
 
+/* The finale: the same podium as the shared screen, rising 3rd, 2nd, 1st in step with it. */
+let finaleStart = 0; // local time the host pressed Reveal
+const revealing = () => !reduced && Date.now() < finaleStart + PODIUM_MS;
 function finaleHTML(f) {
   const lb = f.leaderboard || [];
   const meRow = lb.find((r) => r.id === me.id);
-  const top = lb.length ? lb[0].score : 0;
-  const winners = lb.filter((r) => r.score === top && top > 0).map((r) => esc(r.name));
-  return `<div class="sheet jdone">
-    <div class="lab mono"><span>Final standings</span><span class="chip gold">🎉</span></div>
-    <h2>${winners.length ? winners.join(' and ') + (winners.length > 1 ? ' win!' : ' wins!') : 'Thanks for playing!'}</h2>
-    ${meRow ? `<p>You finished <strong>#${meRow.rank}</strong> with <strong>${meRow.score}</strong> points.</p>` : ''}
-    ${f.cutest && f.cutest.length ? `<p><span class="chip gold">Cutest baby</span> ${esc(f.cutest.join(' and '))}</p>` : ''}
-    <p>Merry Christmas from Santa's Brief Night!</p>
-  </div>`;
+  const after =
+    (meRow ? `<p class="you">You finished <strong>#${meRow.rank}</strong> with <strong>${meRow.score}</strong> points.</p>` : '') +
+    (f.cutest && f.cutest.length ? `<p><span class="chip gold">Cutest baby</span> ${esc(f.cutest.join(' and '))}</p>` : '') +
+    '<p>Merry Christmas from Jingle &amp; Mingle!</p>';
+  return `<div class="sheet jdone pfinale"><div class="lab mono"><span>Final standings</span><span class="chip gold">🎉</span></div>` +
+    podiumHTML(lb, { play: revealing(), lagMs: Date.now() - finaleStart, me: me.id, after }) + '</div>';
 }
 
 function infoHTML(i) {
@@ -163,103 +155,50 @@ function infoHTML(i) {
     <h2>${esc(i.title || 'Hang tight')}</h2><p>${esc(i.text || 'Watch the shared screen.')}</p></div>`;
 }
 
-/* Party Bingo runs all game. Everyone shares one card: tap a square when it happens on
-   the call, tap again to confirm, and the first claim gets +1 (+2 more for a full line). */
-let bArmed = null; // square waiting for the confirming tap
-let bArmTimer = null;
-let bMsg = null; // { pos, text, good }
-let bPending = {}; // squares this device claimed, until the host screen scores them
+const lrows = (list) => list.map((p) => rowHTML(p, { me: me.id })).join('');
 
-function bingoHTML(b) {
-  if (!b || !b.cells) return '';
-  const cells = b.cells.map((c, pos) => {
-    if (c.t === null) return `<div class="cell free${c.ln ? ' ln' : ''}"><span>FREE</span></div>`;
-    if (c.by != null) return `<div class="cell hit${c.ln ? ' ln' : ''}"><span>${esc(c.t)}</span><em>${esc(c.by)}</em></div>`;
-    const armed = bArmed === pos, mine = bPending[b.cid + pos];
-    return `<button class="cell claim${armed ? ' armed' : ''}${mine ? ' pending' : ''}" data-a="bclaim" data-i="${pos}"${mine ? ' disabled' : ''}>` +
-      `<span>${esc(c.t)}</span>${armed ? '<em>Tap again to claim</em>' : mine ? '<em>Claimed! Scoring…</em>' : ''}</button>`;
-  }).join('');
-  const msg = bMsg ? `<p class="bmsg${bMsg.good ? ' good' : ''}" role="status">${esc(bMsg.text)}</p>` : '';
-  return `<div class="pbingo"><div class="hd"><h3>Party Bingo</h3><span class="mono hint">${b.spotted}/${b.total}</span></div>` +
-    '<p class="hint" style="margin:0 0 8px">Playing all game. See one happen on the call? Tap it, then tap again to claim. First claim gets +1, and a full line +2.</p>' +
-    `<div class="bgrid">${cells}</div>${msg}</div>`;
-}
-
-const flash = (text, good) => {
-  bMsg = { text, good };
-  render();
-  setTimeout(() => { if (bMsg && bMsg.text === text) { bMsg = null; render(); } }, 4000);
-};
-
-async function claimSquare(pos) {
-  const b = live?.bingo;
-  if (!b) return;
-  if (bArmed !== pos) { // first tap: arm it, so a stray tap doesn't cost anyone a point
-    bArmed = pos;
-    clearTimeout(bArmTimer);
-    bArmTimer = setTimeout(() => { bArmed = null; render(); }, 4000);
-    render();
-    return;
-  }
-  bArmed = null; clearTimeout(bArmTimer);
-  bPending[b.cid + pos] = true; render();
-  try {
-    const r = await fetch('/api/bingo-claim', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ id: me.id, edit: me.edit, card: b.cid, pos }) });
-    if (!r.ok) {
-      const d = await r.json().catch(() => ({}));
-      throw new Error(d.error || 'Could not claim that square, try again.');
-    }
-    flash('Claimed! Your point lands on the leaderboard in a moment.', true);
-  } catch (e) {
-    delete bPending[b.cid + pos];
-    flash(e.message, false);
-  }
-}
-
-const lrows = (list) => list.map((p) =>
-  `<div class="lrow${p.id === me.id ? ' me' : ''}${p.rank === 1 && p.score > 0 ? ' top1' : ''}" data-pid="${esc(p.id)}"><span class="rk">${p.rank}</span><span class="nm">${esc(p.name)}${p.id === me.id ? ' (you)' : ''}</span>${moveHTML(p.mv)}<span class="sc">${p.score}</span></div>`
-).join('');
-
-/* Bingo first, so it's in view without scrolling; the leaderboard below it.
-   On the standings screen the leaderboard is the main event, so it isn't repeated here. */
 function boardHTML() {
   const lb = live?.leaderboard || [];
   if (!lb.length) return '';
-  const bingo = live.v === 'finale' ? '' : bingoHTML(live.bingo);
-  const leader = live.v === 'standings' ? '' : `<div class="plead"><div class="hd"><h3>Leaderboard</h3></div>${moveCaption(live.moveLabel)}${lrows(lb)}</div>`;
-  return bingo + leader;
+  return `<div class="plead"><div class="hd"><h3>Leaderboard</h3></div>${lrows(lb)}</div>`;
 }
 
-/* Between rounds: everyone's standings, opening in the old order and sliding into the new one. */
+/* Between rounds: the round's results. They open on the scores from before the round, then
+   whoever scored lights up, their points count up, and everyone slides into the new order. */
 let stSeen = null, stAnim = false;
 function standingsHTML(s) {
   if (s.key !== stSeen) {
     stSeen = s.key; stAnim = true;
-    setTimeout(() => { stAnim = false; flip(stage, render); }, 1200);
+    setTimeout(() => { stAnim = false; animateRows(stage, render); }, 900);
   }
   const byId = new Map(s.rows.map((r) => [r.id, r]));
-  const list = stAnim ? s.before.map((id) => byId.get(id)).filter(Boolean) : s.rows;
+  const list = stAnim ? s.before.map((b) => byId.get(b.id) && { ...byId.get(b.id), rank: b.rank, score: b.score }).filter(Boolean) : s.rows;
   const mine = byId.get(me.id);
-  const withMv = s.rows.filter((r) => r.mv);
-  const climb = withMv.filter((r) => r.mv.move > 0).sort((a, b) => b.mv.move - a.mv.move || b.mv.gain - a.mv.gain)[0];
-  const best = withMv.filter((r) => r.mv.gain > 0).sort((a, b) => b.mv.gain - a.mv.gain)[0];
-  const hl = [climb && `Biggest climb: <strong>${esc(climb.name)}</strong> ▲${climb.mv.move}`, best && `Most points: <strong>${esc(best.name)}</strong> +${best.mv.gain}`].filter(Boolean).join(' · ');
-  const you = mine && mine.mv
-    ? `You're <strong>#${mine.rank}</strong> with ${mine.score} points${mine.mv.move > 0 ? `, up ${mine.mv.move} 🎉` : mine.mv.move < 0 ? `, down ${-mine.mv.move}` : ''}${mine.mv.gain ? ` (+${mine.mv.gain} this round)` : ''}.`
-    : mine ? `You're <strong>#${mine.rank}</strong> with ${mine.score} points.` : '';
-  return `<div class="panel standings"><div class="mono" style="color:var(--gold)">Round results</div><h2 style="margin:4px 0 8px">${esc(s.title)}</h2>` +
-    (you ? `<p class="you">${you}</p>` : '') + (hl ? `<p class="shl">${hl}</p>` : '') + `<div class="slist">${lrows(list)}</div></div>`;
+  const you = mine ? `You're <strong>#${mine.rank}</strong> with ${mine.score} points${mine.mv?.move > 0 ? ' 🎉' : ''}.` : '';
+  return `<div class="panel standings"><h2 style="margin:0">${esc(s.title)}</h2><p class="vsub">Results</p>` +
+    (you ? `<p class="you">${you}</p>` : '') + `<div class="slist">${lrows(list)}</div></div>`;
 }
+
+/* The last moment before the winner: a drumroll, here and on the shared screen. */
+const drumrollHTML = () => `<div class="sheet jdone drumcard">
+    <div class="lab mono"><span>The finale</span><span class="chip gold">✨</span></div>
+    <div class="drum" aria-hidden="true">🥁</div>
+    <h2>Drumroll, please…</h2>
+    <p>The final scores are about to be revealed on the shared screen.</p>
+  </div>`;
 
 /* ---------- render ---------- */
 function render() {
   const signUp = !me || editing;
-  const showBoard = !signUp && live && live.v !== 'lobby' && (live.leaderboard || []).length;
+  // On the standings screen the leaderboard is the main event, so it isn't repeated beside it.
+  // Nor during the drumroll, or before the winner is revealed: no spoilers.
+  const hideFor = ['lobby', 'standings', 'drumroll'];
+  const showBoard = !signUp && live && !hideFor.includes(live.v) && !(live.v === 'finale' && revealing()) && (live.leaderboard || []).length;
   layout.classList.toggle('solo', !showBoard);
   board.hidden = !showBoard;
   if (showBoard) {
     const html = boardHTML();
-    if (board.dataset.html !== html) { board.dataset.html = html; flip(board, () => { board.innerHTML = html; }); }
+    if (board.dataset.html !== html) { board.dataset.html = html; animateRows(board, () => { board.innerHTML = html; }); }
   } else board.dataset.html = '';
   if (signUp) {
     // Never rebuild the form while someone is typing in it.
@@ -277,7 +216,7 @@ function render() {
   const qk = v === 'question' ? `${live.key}|${live.phase}|${answerMsg}|${myAns[live.key] ?? ''}` : '';
   if (qk && document.activeElement?.id === 'bsel' && stage.dataset.qk === qk) return;
   stage.dataset.qk = qk;
-  stage.innerHTML = v === 'question' ? questionHTML(live) : v === 'standings' ? standingsHTML(live) : v === 'finale' ? finaleHTML(live) : v === 'info' ? infoHTML(live) : waitingHTML();
+  stage.innerHTML = v === 'question' ? questionHTML(live) : v === 'standings' ? standingsHTML(live) : v === 'finale' ? finaleHTML(live) : v === 'drumroll' ? drumrollHTML() : v === 'info' ? infoHTML(live) : waitingHTML();
   if (v === 'question' && deadline != null) paintTimer(deadline, live.limit * 1000);
 }
 
@@ -310,7 +249,14 @@ async function poll() {
         live = JSON.parse(text);
         if (live.key !== prevKey) answerMsg = '';
         syncDeadline();
-        if (live.v === 'finale' && lastV !== 'finale') confetti();
+        if (live.v === 'finale' && lastV !== 'finale') {
+          // Start where the shared screen is (it began when the host pressed Reveal).
+          finaleStart = Math.min(Date.now(), live.at ? live.at - clockSkew : Date.now());
+          const left = finaleStart + WINNER_LANDS_MS - Date.now();
+          setTimeout(confetti, Math.max(0, left));
+          // When it's over, show the leaderboard beside it again.
+          setTimeout(render, Math.max(0, finaleStart + PODIUM_MS - Date.now()));
+        }
         lastV = live.v;
         render();
       }
@@ -340,11 +286,6 @@ stage.addEventListener('click', async (ev) => {
     navigator.clipboard?.writeText(personalLink()).then(() => { copied = true; render(); setTimeout(() => { copied = false; render(); }, 1500); });
   }
   if (a === 'ans') sendAnswer(b.dataset.c);
-});
-
-board.addEventListener('click', (ev) => {
-  const b = ev.target.closest('[data-a="bclaim"]');
-  if (b && !b.disabled) claimSquare(+b.dataset.i);
 });
 
 /* The baby-photo dropdown answers as soon as a name is picked. */
@@ -388,7 +329,7 @@ stage.addEventListener('submit', async (ev) => {
     const r = await fetch('/api/register', { method: 'POST', body: fd });
     const d = await r.json().catch(() => ({}));
     if (!r.ok) {
-      if (r.status === 403 && me) { me = null; store(ME_KEY, null); }
+      if (r.status === 410 && me) { me = null; store(ME_KEY, null); }
       throw new Error(d.error || 'Something went wrong. Please try again.');
     }
     me = d; store(ME_KEY, me);

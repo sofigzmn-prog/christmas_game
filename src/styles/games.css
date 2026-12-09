@@ -20,43 +20,4 @@
 .opt.dim{opacity:.45}
 .qnote{margin-top:16px;color:#365246;border-top:2px dashed #b9cbc1;padding-top:12px}
 
-/* Bingo */
-.bgrid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;max-width:640px;margin:0 auto}
-.cell{display:flex;flex-direction:column;justify-content:center;align-items:center;gap:4px;text-align:center;min-height:120px;padding:10px 8px;background:#fff;color:var(--ink);border:2px solid #b9cbc1;border-radius:8px;font-weight:600;font-size:1.05rem;line-height:1.25;cursor:pointer;overflow-wrap:anywhere}
-.cell:hover{border-color:var(--ink)}
-.cell em{font:500 .68rem var(--f-mono);font-style:normal;color:var(--gold);letter-spacing:.04em;text-transform:uppercase}
-.cell.hit{background:var(--ink);color:var(--snow);border-color:var(--ink)}
-.cell.ln{background:var(--berry);border-color:var(--berry);color:#fff}
-.cell.ln em{color:#fff}
-.cell.free{background:var(--gold);border-color:var(--gold);cursor:default;font-family:var(--f-display);font-weight:800;font-size:1.1rem}
-.cell.free.ln{background:var(--berry);color:#fff;border-color:var(--berry)}
-.cell.sel{outline:3px solid var(--gold);outline-offset:2px}
-@media (max-width:640px){.cell{min-height:92px;font-size:.85rem;padding:6px}}
 .ph-wait{display:grid;place-items:center;aspect-ratio:1;background:#e8efeb;color:#4b6a5c;font-weight:600}
-
-/* Party Bingo drawer: on every host screen */
-.bfab{position:fixed;right:20px;bottom:20px;z-index:20;display:flex;gap:8px;align-items:center;background:var(--gold);color:var(--ink);border:0;border-radius:999px;padding:12px 18px;font:700 1rem var(--f-body);cursor:pointer;box-shadow:0 6px 20px rgba(0,0,0,.35)}
-.bfab .mono{background:var(--ink);color:var(--gold);border-radius:999px;padding:2px 8px;font-size:.78rem}
-.bfab.on{background:var(--snow)}
-.bdrawer{position:fixed;top:12px;right:12px;bottom:80px;z-index:19;width:min(560px,calc(100vw - 24px));overflow:auto;background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:18px 20px;box-shadow:0 12px 40px rgba(0,0,0,.5)}
-.bdrawer .bgrid{max-width:none}
-.bdrawer .cell{min-height:86px;font-size:.92rem}
-.bdrawer .lab{display:flex;justify-content:space-between;margin-bottom:8px;color:var(--muted)}
-.bspot{margin-top:16px}
-.bspot .pgrid{margin-top:10px}
-
-/* Player app: read-only card under the leaderboard */
-.pbingo{margin-top:18px}
-.pbingo .bgrid{gap:5px}
-.pbingo .cell{min-height:64px;font-size:.72rem;padding:5px;cursor:default;border-width:1px}
-.pbingo .cell:hover{border-color:#b9cbc1}
-.pbingo .cell.hit:hover{border-color:var(--ink)}
-.pbingo .cell em{font-size:.58rem}
-.pbingo .cell.claim{cursor:pointer}
-.pbingo .cell.claim:hover{border-color:var(--ink)}
-.pbingo .cell.armed{border-color:var(--gold);box-shadow:0 0 0 3px var(--gold) inset;background:#fff8e3}
-.pbingo .cell.armed em{color:#8a5a00}
-.pbingo .cell.pending{background:#e8efeb;cursor:default}
-.pbingo .cell.pending em{color:#1f7a4d}
-.bmsg{margin:8px 0 0;font-weight:600;font-size:.9rem;color:var(--berry-hi)}
-.bmsg.good{color:#6fd39a}

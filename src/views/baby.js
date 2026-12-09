@@ -73,7 +73,7 @@ function votePanel() {
 }
 
 const head = () => vhead('Round 2 of 3 · about 8 min', 'Who is this baby?',
-  'About 30 seconds per photo. Everyone picks a name on their own screen; you can\'t guess your own photo. Reveal locks the guesses and gives +1 to everyone who got it right. Finish with the cutest-baby vote, worth +3.');
+  'Everyone picks a name on their own screen; you can\'t guess your own photo. Reveal locks the guesses and gives +1 to everyone who got it right. Finish with the cutest-baby vote, worth +3.');
 
 function render() {
   const box = (inner) => head() + `<div class="panel">${inner}</div>`;
