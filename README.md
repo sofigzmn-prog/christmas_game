@@ -5,7 +5,7 @@ A one-off Christmas party game for the Marketing team: about 16 players, about 3
 - **`/` (player app):** before the party, each person signs up with their name and **one baby photo**. During the party they keep it open, on a laptop or phone: every question appears there, they answer there, and they see the live leaderboard.
 - **`/host` (host screen):** shared in the call. The host moves through the rounds and presses **Reveal**. Reveal locks the answers and scores everyone automatically.
 
-Rounds: Emoji Decode (multiple choice), Baby Photos (pick a name, then everyone votes for the cutest baby), Holiday Trivia, Party Bingo on the side (the host taps whoever spots each square first), and the Finale.
+Rounds: Emoji Decode (multiple choice against a 30-second clock, faster right answers score more), Baby Photos (pick a name from a dropdown, then everyone votes for the cutest baby), Holiday Trivia (also 30 seconds a question, scored by speed), Party Bingo all game long (the host opens it from the 🎄 button or with B on any screen and taps whoever spots each square first; players see the card under their leaderboard), and the Finale.
 
 **Nothing is given away early:**
 - Players get each question without its answer.
@@ -27,9 +27,9 @@ There's nothing else to configure. Photos go to Netlify Blobs, which comes with 
 1. Open `/host` on the laptop you'll share from, in the browser where you saved the host key. The leaderboard should say **● Live on players' screens**.
 2. Everyone opens the join link and keeps it open. Anyone playing on a different computer from the one they signed up on uses the **personal link** shown on their "You're registered" screen.
 3. To play as well, the host opens the join link in a second tab or on their phone.
-4. For each question: show it, wait for the "n of N answered" counter, then press **Reveal** (or R). Use the arrow keys to move on. To correct a score, tap a name under "Who got it?" or use **Adjust** on the leaderboard.
+4. For each question: show it, wait for the "n of N answered" counter, then press **Reveal** (or R). In Emoji Decode and Holiday Trivia, each clue or question stays hidden until you press **Start** (or S); after that, **Next** starts the next one right away. The 30-second countdown shows on the host screen and on every player's screen, and the clue locks and scores itself when time runs out (Reveal ends it early). Use the arrow keys to move on. To correct a score, tap a name under "Who got it?" or use **Adjust** on the leaderboard.
 
-Scores live in the host's browser and are pushed to players' screens after every change.
+Scores live in the host's browser and are pushed to players' screens after every change. The leaderboard shows ▲/▼ for how many places each person has moved, and the points they've won, since the current round first scored. Rows slide into their new places after each reveal. The previous round's moves stay up until the next round's first reveal.
 
 ## After the party
 
@@ -52,10 +52,10 @@ All content is in `src/content/`. `npm run check` (which also runs on every buil
 
 | File | Fields |
 |---|---|
-| `emoji.json` | `emoji`, `answer`, `kind` (`"Movie"` or `"Song"`) |
+| `emoji.json` | `emoji`, `answer`, `kind` (`"Movie"`, `"Song"`, `"Book"` or `"TV Show"`) |
 | `trivia.json` | `category`, `question`, `options` (2–4), `answer` (must match one option exactly), `note` (optional) |
 | `bingo.json` | list of strings, at least 8 |
-| `game.json` | `emojiClues`, `triviaQuestions`, `maxPlayers` |
+| `game.json` | `emojiClues`, `emojiSeconds` (time per clue), `emojiPoints` (`max` for an instant right answer, falling to `min` at the buzzer), `triviaQuestions`, `triviaSeconds`, `triviaPoints` (same idea as the emoji ones), `maxPlayers` |
 
 Emoji clues become multiple choice on their own: the right title plus three others of the same kind. Add new items at the end of a file, because saved games refer to items by position.
 

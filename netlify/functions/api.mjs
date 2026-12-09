@@ -6,14 +6,17 @@
 //   GET  /api/live                                             -> what the host is showing right now
 //   POST /api/answer      json: { id, edit, key, choice }      -> { ok }
 //   GET  /api/live-photo                                       -> the baby photo currently on screen
+//   POST /api/bingo-claim json: { id, edit, card, pos }        -> { ok } first to claim a square gets it
 // Host only (header x-host-key must equal the HOST_KEY env var):
 //   GET    /api/check                                          -> { ok }
 //   GET    /api/content                                        -> emoji, trivia, bingo (with answers)
 //   PUT    /api/live                                           -> publish the current screen
-//   GET    /api/answers?k=KEY                                  -> [{ id, choice }]
+//   GET    /api/answers?k=KEY                                  -> [{ id, choice, ms }]
 //   GET    /api/photos                                         -> { photos: [token] }   (no names!)
 //   GET    /api/photo?t=TOKEN                                  -> image bytes
 //   GET    /api/reveal?t=TOKEN                                 -> { id, name }
+//   GET    /api/bingo-claims?c=CARD                            -> [{ pos, id, at }]
+//   DELETE /api/bingo-claim?c=CARD&p=POS                       -> { ok }  (host undid a claim)
 //   DELETE /api/player?id=ID                                   -> { ok }
 //   POST   /api/wipe                                           -> { ok, deleted }
 //
@@ -32,8 +35,8 @@ const TYPES = ['image/jpeg', 'image/png', 'image/webp'];
 
 const store = () => getStore({ name: 'santas-brief-night', consistency: 'strong' });
 const rid = (n = 12) => crypto.randomUUID().replace(/-/g, '').slice(0, n);
-const json = (data, status = 200) =>
-  new Response(JSON.stringify(data), { status, headers: { 'content-type': 'application/json', 'cache-control': 'no-store' } });
+const json = (data, status = 200, headers = {}) =>
+  new Response(JSON.stringify(data), { status, headers: { 'content-type': 'application/json', 'cache-control': 'no-store', ...headers } });
 const fail = (error, status = 400) => json({ error }, status);
 
 async function allPlayers(s) {
@@ -96,6 +99,9 @@ async function answer(req, s) {
   const st = await getLive(s);
   if (!st || st.v !== 'question' || st.key !== body.key) return fail('This question is no longer on screen', 409);
   if (st.phase !== 'open') return fail('Answers are closed for this one', 409);
+  const now = Date.now();
+  // Timed questions: a second of grace for answers still in flight when the clock hits zero.
+  if (st.endsAt && now > st.endsAt + 1000) return fail("Time's up! Answers are locked.", 409);
   const choice = String(body.choice);
   if (!(st.options || []).some((o) => o.id === choice)) return fail('Unknown answer');
   if (st.kind === 'baby') {
@@ -103,7 +109,29 @@ async function answer(req, s) {
     if (owner && owner.id === p.id) return fail("That's your own baby photo! Sit this one out.", 409);
   }
   if (st.kind === 'vote' && choice === p.id) return fail('No voting for yourself!', 409);
-  await s.setJSON(`answers/${st.key}/${p.id}`, { choice, at: Date.now() });
+  // ms = time from the question opening to this (latest) pick; changing your answer restarts nothing.
+  await s.setJSON(`answers/${st.key}/${p.id}`, { choice, at: now, ms: st.start ? now - st.start : null });
+  return json({ ok: true });
+}
+
+/* Party Bingo: a player taps a square they just saw happen. First claim wins; the host
+   screen picks claims up within a couple of seconds and scores them. */
+async function bingoClaim(req, s) {
+  let body;
+  try { body = await req.json(); } catch { return fail('Expected JSON'); }
+  const p = await authPlayer(s, body.id, body.edit);
+  if (!p) return fail('We could not find your registration. Sign up again from the join link.', 403);
+  const st = await getLive(s);
+  const b = st && st.bingo;
+  const pos = Number(body.pos);
+  if (!b || !b.cid || b.cid !== body.card) return fail('That bingo card has changed. Have another look.', 409);
+  const cell = Number.isInteger(pos) ? b.cells?.[pos] : null;
+  if (!cell || cell.t == null) return fail('Unknown square');
+  if (cell.by != null) return fail(`Already spotted by ${cell.by}!`, 409);
+  const key = `bingo/${b.cid}/${pos}`;
+  const prev = await s.get(key, { type: 'json' });
+  if (prev) return fail(prev.id === p.id ? 'You already claimed this one.' : 'Someone beat you to it!', 409);
+  await s.setJSON(key, { id: p.id, at: Date.now() });
   return json({ ok: true });
 }
 
@@ -138,8 +166,10 @@ export default async (req) => {
         .sort((a, b) => a.name.localeCompare(b.name));
       return json(list);
     }
-    if (route === 'live' && GET) return json((await getLive(s)) || { v: 'lobby' });
+    // x-now lets players line their countdown up with the server's clock.
+    if (route === 'live' && GET) return json((await getLive(s)) || { v: 'lobby' }, 200, { 'x-now': String(Date.now()) });
     if (route === 'answer' && req.method === 'POST') return await answer(req, s);
+    if (route === 'bingo-claim' && req.method === 'POST') return await bingoClaim(req, s);
     if (route === 'live-photo' && GET) {
       const st = await getLive(s);
       if (!st || st.kind !== 'baby' || !st.photo) return fail('No photo on screen', 404);
@@ -157,8 +187,18 @@ export default async (req) => {
     if (route === 'live' && req.method === 'PUT') {
       const text = await req.text();
       if (text.length > 100000) return fail('Too large');
-      await s.setJSON('live/state', { ...JSON.parse(text), at: Date.now() });
-      return json({ ok: true });
+      const st = { ...JSON.parse(text), at: Date.now() };
+      // Timed question: the clock starts the first time it's published open, and going
+      // back to it later doesn't restart it.
+      if (st.v === 'question' && st.phase === 'open' && st.limit > 0 && st.key) {
+        const tk = 'timers/' + st.key;
+        let t = await s.get(tk, { type: 'json' });
+        if (!t) { t = { start: Date.now(), limit: Math.min(300, Math.max(5, Number(st.limit))) * 1000 }; await s.setJSON(tk, t); }
+        st.start = t.start;
+        st.endsAt = t.start + t.limit;
+      }
+      await s.setJSON('live/state', st);
+      return json({ ok: true, now: Date.now(), start: st.start || null, endsAt: st.endsAt || null });
     }
 
     if (route === 'answers' && GET) {
@@ -166,7 +206,7 @@ export default async (req) => {
       const { blobs } = await s.list({ prefix: `answers/${k}/` });
       const rows = await Promise.all(blobs.map(async (b) => {
         const a = await s.get(b.key, { type: 'json' });
-        return a ? { id: b.key.split('/').pop(), choice: a.choice } : null;
+        return a ? { id: b.key.split('/').pop(), choice: a.choice, ms: a.ms ?? null } : null;
       }));
       return json(rows.filter(Boolean));
     }
@@ -182,6 +222,20 @@ export default async (req) => {
       const p = (await allPlayers(s)).find((x) => x.photo && x.photo === t);
       if (!p) return fail('Photo not found', 404);
       return json({ id: p.id, name: p.name });
+    }
+
+    if (route === 'bingo-claims' && GET) {
+      const c = url.searchParams.get('c') || '';
+      const { blobs } = await s.list({ prefix: `bingo/${c}/` });
+      const rows = await Promise.all(blobs.map(async (b) => {
+        const v = await s.get(b.key, { type: 'json' });
+        return v ? { pos: Number(b.key.split('/').pop()), id: v.id, at: v.at } : null;
+      }));
+      return json(rows.filter(Boolean));
+    }
+    if (route === 'bingo-claim' && req.method === 'DELETE') {
+      await s.delete(`bingo/${url.searchParams.get('c') || ''}/${Number(url.searchParams.get('p'))}`);
+      return json({ ok: true });
     }
 
     if (route === 'player' && req.method === 'DELETE') {
