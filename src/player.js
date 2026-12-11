@@ -76,7 +76,7 @@ function waitingHTML() {
     <p>Your baby photo is in and hidden. During the party, keep this page open: the questions appear here and you answer here. Scores are counted automatically.</p>
     <p class="fl small">Playing on a different computer on the day?</p>
     <p class="hint dark">Open your personal link there. Keep it to yourself: it lets anyone answer as you.</p>
-    <div class="linkrow"><input type="text" readonly value="${esc(personalLink())}" aria-label="Your personal game link"><button class="btn dark" type="button" data-a="copy">${copied ? 'Copied' : 'Copy'}</button></div>
+    <div class="linkrow"><input type="text" readonly value="${esc(personalLink())}" aria-label="Your personal game link"><button class="btn primary" type="button" data-a="copy">${copied ? 'Copied' : 'Get ready to play'}</button></div>
     <div class="row"><button class="btn ghost dark" data-a="edit">Change my name or photo</button></div>
   </div>`;
 }
